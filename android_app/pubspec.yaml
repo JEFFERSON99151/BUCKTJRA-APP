@@ -21,4 +21,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
-    - assets/sounds/\n    - assets/videos/\n    - assets/models/
+    - assets/sounds/
+    - assets/videos/
+    - assets/models/
