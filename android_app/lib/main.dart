@@ -238,7 +238,22 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     final items = [...products, ...ref.watch(storeProvider).sellerProducts].where((p) => (category == 'Todos' || p.category == category) && ('${p.name} ${p.category} ${p.description}'.toLowerCase().contains(query.toLowerCase()))).toList();
     return Scaffold(appBar: AppBar(title: const Text('Catálogo')), body: Column(children: [
       Padding(padding: const EdgeInsets.all(12), child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Buscar no catálogo', border: OutlineInputBorder()), onChanged: (v) => setState(() => query = v))),
-      SizedBox(height: 48, child: ListView(scrollDirection: Axis.horizontal, children: ['Todos','Eletrônicos','Casa','Moda','Esportes','Acessórios'].map((c) => Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ChoiceChip(label: Text(c), selected: category == c, onSelected: (_) => setState(() => category = c))).toList())),
+      SizedBox(
+        height: 48,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: ['Todos', 'Eletrônicos', 'Casa', 'Moda', 'Esportes', 'Acessórios']
+              .map((c) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: ChoiceChip(
+                      label: Text(c),
+                      selected: category == c,
+                      onSelected: (_) => setState(() => category = c),
+                    ),
+                  ))
+              .toList(),
+        ),
+      ),
       Expanded(child: items.isEmpty ? const Center(child: Text('Nenhum produto encontrado.')) : GridView.builder(padding: const EdgeInsets.all(12), itemCount: items.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .72, crossAxisSpacing: 12, mainAxisSpacing: 12), itemBuilder: (_, i) => ProductGrid(items: [items[i]]))),
     ]));
   }
