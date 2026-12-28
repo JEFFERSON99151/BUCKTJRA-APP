@@ -1,0 +1,1 @@
+BUCKTJRA video assets directory. Add licensed, optimized video loops here; no placeholder or synthetic gigabyte payload is bundled.
