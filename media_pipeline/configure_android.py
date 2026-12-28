@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply minimal, explicit Android settings to Flutter's generated scaffold."""
+"""Apply explicit Android memory and networking settings to Flutter scaffold."""
 from pathlib import Path
 import re
 
@@ -9,24 +9,37 @@ gradle = root / "app" / "build.gradle.kts"
 if not manifest.is_file() or not gradle.is_file():
     raise SystemExit("Flutter Android scaffold is incomplete; expected manifest and build.gradle.kts")
 
-text = manifest.read_text(encoding="utf-8")
-if "android.permission.INTERNET" not in text:
-    text = text.replace(
+xml = manifest.read_text(encoding="utf-8")
+if "android.permission.INTERNET" not in xml:
+    xml = xml.replace(
         "<application",
-        '    <uses-permission android:name="android.permission.INTERNET" />\n\n    <application',
+        '    <uses-permission android:name="android.permission.INTERNET" />\\n\\n    <application',
         1,
     )
-manifest.write_text(text, encoding="utf-8")
+if re.search(r'<application\\b[^>]*\\bandroid:largeHeap=', xml):
+    xml = re.sub(
+        r'(<application\\b[^>]*?)\\s+android:largeHeap="[^"]*"',
+        r'\\1',
+        xml,
+        count=1,
+    )
+xml = re.sub(
+    r"<application\\b",
+    '<application android:largeHeap="true"',
+    xml,
+    count=1,
+)
+manifest.write_text(xml, encoding="utf-8")
 
 build = gradle.read_text(encoding="utf-8")
 if "multiDexEnabled" not in build:
     build, count = re.subn(
-        r"(defaultConfig\s*\{)",
-        r"\1\n        multiDexEnabled = true",
+        r"(defaultConfig\\s*\\{)",
+        r"\\1\\n        multiDexEnabled = true",
         build,
         count=1,
     )
     if count != 1:
         raise SystemExit("Could not locate defaultConfig block in app/build.gradle.kts")
 gradle.write_text(build, encoding="utf-8")
-print("Android scaffold configured: INTERNET permission and multidex.")
+print("Android scaffold configured: INTERNET, largeHeap=true and multidex.")
