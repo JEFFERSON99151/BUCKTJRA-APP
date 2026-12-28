@@ -58,7 +58,6 @@ class StoreController extends ChangeNotifier {
   double volume = .45;
   String coupon = '';
   String lastOrder = '';
-  bool _loaded = false;
 
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
@@ -67,7 +66,6 @@ class StoreController extends ChangeNotifier {
     haptics = p.getBool('haptics') ?? true;
     volume = p.getDouble('volume') ?? .45;
     themeMode = themeName == 'Claro' ? ThemeMode.light : ThemeMode.dark;
-    _loaded = true;
     notifyListeners();
   }
   Future<void> _save() async {
@@ -78,7 +76,7 @@ class StoreController extends ChangeNotifier {
     await p.setDouble('volume', volume);
   }
   Future<void> feedback([String file = 'tap.wav']) async {
-    if (haptics) HapticFeedback.selectionClick();
+    if (haptics) { HapticFeedback.selectionClick(); }
     if (sound) {
       try { await _audio.setVolume(volume); await _audio.play(AssetSource('sounds/$file')); } catch (_) {}
     }
@@ -89,8 +87,10 @@ class StoreController extends ChangeNotifier {
     feedback('cart_add.wav'); notifyListeners(); _persistCart();
   }
   void change(String key, int delta) {
-    final line = cart[key]; if (line == null) return;
-    line.quantity += delta; if (line.quantity <= 0) cart.remove(key);
+    final line = cart[key];
+    if (line == null) { return; }
+    line.quantity += delta;
+    if (line.quantity <= 0) { cart.remove(key); }
     notifyListeners(); _persistCart();
   }
   Future<void> _persistCart() async {
@@ -104,11 +104,11 @@ class StoreController extends ChangeNotifier {
   bool applyCoupon(String value) {
     coupon = value.trim().toUpperCase();
     final ok = coupon == 'BUCKT10' || (coupon == 'JRAVIP' && subtotal >= 200);
-    if (!ok) coupon = '';
+    if (!ok) { coupon = ''; }
     notifyListeners(); return ok;
   }
   String checkout() {
-    if (cart.isEmpty) return '';
+    if (cart.isEmpty) { return ''; }
     lastOrder = 'BJR-${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}';
     orders.insert(0, lastOrder); cart.clear(); coupon = '';
     notifyListeners(); _persistCart(); feedback('success.wav'); return lastOrder;
@@ -286,11 +286,11 @@ class CartPage extends ConsumerWidget {
   @override Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(storeProvider);
     return Scaffold(appBar: AppBar(title: const Text('Carrinho')), body: s.cart.isEmpty ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.shopping_cart_outlined,size:60), const Text('Seu carrinho está vazio.'), FilledButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage())), child: const Text('Explorar catálogo'))])) : ListView(padding: const EdgeInsets.all(16), children: [
-      ...s.cart.entries.map((e) => Card(child: ListTile(leading: Icon(e.value.product.icon), title: Text(e.value.product.name), subtitle: Text('R\$ ${e.value.product.price.toStringAsFixed(2)} • ${e.value.variant}'), trailing: Wrap(crossAxisSize: WrapCrossAlignment.center, children: [IconButton(onPressed: () => s.change(e.key,-1), icon: const Icon(Icons.remove_circle_outline)), Text('${e.value.quantity}'), IconButton(onPressed: () => s.change(e.key,1), icon: const Icon(Icons.add_circle_outline))])))),
+      ...s.cart.entries.map((e) => Card(child: ListTile(leading: Icon(e.value.product.icon), title: Text(e.value.product.name), subtitle: Text('R\$ ${e.value.product.price.toStringAsFixed(2)} • ${e.value.variant}'), trailing: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [IconButton(onPressed: () => s.change(e.key,-1), icon: const Icon(Icons.remove_circle_outline)), Text('${e.value.quantity}'), IconButton(onPressed: () => s.change(e.key,1), icon: const Icon(Icons.add_circle_outline))])))),
       const SizedBox(height: 16), _MoneyRow('Subtotal',s.subtotal), _MoneyRow('Frete',s.shipping), _MoneyRow('Desconto',s.discount),
       Text('Cupom',style: Theme.of(context).textTheme.titleMedium), Row(children: [Expanded(child: TextField(decoration: const InputDecoration(hintText: 'BUCKT10 ou JRAVIP'), onChanged: (v) => s.coupon = v.toUpperCase())), TextButton(onPressed: () { final ok = s.applyCoupon(s.coupon); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? 'Cupom aplicado' : 'Cupom inválido ou não elegível'))); }, child: const Text('Aplicar'))]),
       const Divider(), _MoneyRow('Total',s.total,bold:true),
-      FilledButton(onPressed: () { final id = s.checkout(); if (id.isNotEmpty) showDialog(context: context,builder: (_) => AlertDialog(title: const Text('Pedido registrado'),content: Text('Código local: $id\nEste registro não é um código de transportadora nem confirma pagamento.'),actions: [TextButton(onPressed: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const OrdersPage())); },child: const Text('Acompanhar'))])); }, child: const Text('Finalizar pedido (simulação local)')),
+      FilledButton(onPressed: () { final id = s.checkout(); if (id.isNotEmpty) { showDialog(context: context,builder: (_) => AlertDialog(title: const Text('Pedido registrado'),content: Text('Código local: $id\nEste registro não é um código de transportadora nem confirma pagamento.'),actions: [TextButton(onPressed: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const OrdersPage())); },child: const Text('Acompanhar'))])); } }, child: const Text('Finalizar pedido (simulação local)')),
     ]));
   }
 }
@@ -320,7 +320,7 @@ class _SellerPageState extends ConsumerState<SellerPage> {
     TextField(controller:name,decoration:const InputDecoration(labelText:'Nome do produto')),
     TextField(controller:price,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Preço em reais')),
     DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'Departamento'),items:['Eletrônicos','Casa','Moda','Esportes','Acessórios'].map((c)=>DropdownMenuItem(value:c,child:Text(c))).toList(),onChanged:(v)=>setState(()=>category=v??category)),
-    const SizedBox(height:14),FilledButton(onPressed:(){final n=name.text.trim(),p=double.tryParse(price.text.replaceAll(',','.'));if(n.isEmpty||p==null||p<=0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Informe nome e preço válido.')));return;}s.addSellerProduct(n,p,category);name.clear();price.clear();ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Produto adicionado ao catálogo local.')));},child:const Text('Cadastrar produto')),
+    const SizedBox(height:14),FilledButton(onPressed:(){final n=name.text.trim(),p=double.tryParse(price.text.replaceAll(',','.'));if(n.isEmpty||p==null||p<=0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Informe nome e preço válido.')));return;} s.addSellerProduct(n,p,category);name.clear();price.clear();ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Produto adicionado ao catálogo local.')));},child:const Text('Cadastrar produto')),
     const SizedBox(height:22),const Text('Produtos cadastrados nesta sessão',style:TextStyle(fontWeight:FontWeight.bold)),
     ...s.sellerProducts.map((p)=>ListTile(leading:Icon(p.icon),title:Text(p.name),subtitle:Text('R\$ ${p.price.toStringAsFixed(2)} • ${p.category}'))),
     const SizedBox(height:12),const Text('Cadastro e vendas são locais. Publicação, câmera/galeria, gráficos e exportação PDF dependem de backend e módulos adicionais.',style:TextStyle(color:Colors.grey)),
@@ -332,11 +332,11 @@ class _CopilotPageState extends State<CopilotPage> {
   final input=TextEditingController(); final messages=<String>['Olá! Sou o BUCKTJRA Copilot local. Pergunte sobre produtos, preços ou cupons.'];
   String answer(String q) {
     final x=q.toLowerCase();
-    if(x.contains('cupom')) return 'Você pode testar BUCKT10 (10% de desconto) ou JRAVIP (R\$ 30 em compras a partir de R\$ 200).';
+    if(x.contains('cupom')) { return 'Você pode testar BUCKT10 (10% de desconto) ou JRAVIP (R\$ 30 em compras a partir de R\$ 200).'; }
     final found=products.where((p)=>('${p.name} ${p.category} ${p.description}').toLowerCase().contains(x)).toList();
-    if(found.isNotEmpty) return found.take(3).map((p)=>'${p.name}: R\$ ${p.price.toStringAsFixed(2)} — ${p.description}').join('\n');
-    if(x.contains('fone')||x.contains('áudio')) return 'Temos Fone Bluetooth Wave por R\$ 129,90 e Caixa de Som Pulse por R\$ 159,90.';
-    if(x.contains('frete')) return 'O frete demonstrativo é grátis a partir de R\$ 199; abaixo disso, R\$ 19,90.';
+    if(found.isNotEmpty) { return found.take(3).map((p)=>'${p.name}: R\$ ${p.price.toStringAsFixed(2)} — ${p.description}').join('\n'); }
+    if(x.contains('fone')||x.contains('áudio')) { return 'Temos Fone Bluetooth Wave por R\$ 129,90 e Caixa de Som Pulse por R\$ 159,90.'; }
+    if(x.contains('frete')) { return 'O frete demonstrativo é grátis a partir de R\$ 199; abaixo disso, R\$ 19,90.'; }
     return 'Posso ajudar a encontrar produtos por nome ou departamento e explicar os cupons BUCKT10 e JRAVIP. Esta versão responde localmente, sem IA online.';
   }
   @override void dispose(){input.dispose();super.dispose();}
@@ -344,13 +344,13 @@ class _CopilotPageState extends State<CopilotPage> {
     Expanded(child:ListView(padding:const EdgeInsets.all(16),children:messages.map((m)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Text(m)))).toList())),
     SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Expanded(child:TextField(controller:input,decoration:const InputDecoration(hintText:'Digite sua dúvida...',border:OutlineInputBorder()),onSubmitted:(_) => send())),IconButton(onPressed:send,icon:const Icon(Icons.send))])))
   ]));
-  void send(){final q=input.text.trim();if(q.isEmpty)return;setState((){messages.add('Você: $q');messages.add('Copilot: ${answer(q)}');input.clear();});}
+  void send(){final q=input.text.trim();if(q.isEmpty) { return; } setState((){messages.add('Você: $q');messages.add('Copilot: ${answer(q)}');input.clear();});}
 }
 
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
   @override Widget build(BuildContext context,WidgetRef ref){final s=ref.watch(storeProvider);return Scaffold(appBar:AppBar(title:const Text('Configurações')),body:ListView(padding:const EdgeInsets.all(16),children:[
-    const Text('Aparência',style:TextStyle(fontWeight:FontWeight.bold)),DropdownButtonFormField<String>(value:s.themeName,items:['Escuro OLED','Claro','Ouro Executivo','Neon Cyber'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null)s.setTheme(v);}),
+    const Text('Aparência',style:TextStyle(fontWeight:FontWeight.bold)),DropdownButtonFormField<String>(value:s.themeName,items:['Escuro OLED','Claro','Ouro Executivo','Neon Cyber'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){if(v!=null) { s.setTheme(v); }}),
     SwitchListTile(title:const Text('Efeitos sonoros'),value:s.sound,onChanged:s.setSound),
     ListTile(title:const Text('Volume dos efeitos'),subtitle:Slider(value:s.volume,min:0,max:1,onChanged:s.setVolume)),
     SwitchListTile(title:const Text('Vibração tátil'),value:s.haptics,onChanged:s.setHaptics),
