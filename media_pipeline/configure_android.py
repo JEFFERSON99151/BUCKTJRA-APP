@@ -21,8 +21,8 @@ manifest.write_text(text, encoding="utf-8")
 build = gradle.read_text(encoding="utf-8")
 if "multiDexEnabled" not in build:
     build, count = re.subn(
-        r"(defaultConfig\\s*\\{)",
-        r"\\1\\n        multiDexEnabled = true",
+        r"(defaultConfig\s*\{)",
+        r"\1\n        multiDexEnabled = true",
         build,
         count=1,
     )
