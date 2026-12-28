@@ -221,8 +221,8 @@ class ProductGrid extends ConsumerWidget {
       Expanded(child: Center(child: Icon(p.icon, size: 66, color: Theme.of(context).colorScheme.primary))),
       Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
       Text('★ ${p.rating.toStringAsFixed(1)}  •  ${p.category}', style: Theme.of(context).textTheme.bodySmall),
-      const SizedBox(height: 4), Text('R$ ${p.price.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-      Text('R$ ${p.oldPrice.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 11, decoration: TextDecoration.lineThrough, color: Colors.grey)),
+      const SizedBox(height: 4), Text('R\$ ${p.price.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+      Text('R\$ ${p.oldPrice.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 11, decoration: TextDecoration.lineThrough, color: Colors.grey)),
     ]))));
   });
 }
@@ -256,10 +256,10 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       Container(height: 220, decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(22)), child: Icon(p.icon, size: 100, color: Theme.of(context).colorScheme.primary)),
       const SizedBox(height: 20), Text(p.name, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
       Text('★ ${p.rating.toStringAsFixed(1)}  •  ${p.category}'), const SizedBox(height: 8),
-      Text('R$ ${p.price.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
+      Text('R\$ ${p.price.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
       const SizedBox(height: 16), Text(p.description),
-      if (p.variants.isNotEmpty) ...[const SizedBox(height: 18), const Text('Escolha uma variante', style: TextStyle(fontWeight: FontWeight.bold)), Wrap(spacing: 8, children: p.variants.map((v) => ChoiceChip(label: Text(v), selected: variant == v, onSelected: (_) => setState(() => variant = v)).toList())],
-      const SizedBox(height: 22), const Text('Frete estimado', style: TextStyle(fontWeight: FontWeight.bold)), const Text('Frete calculado no checkout: grátis a partir de R$ 199,00; caso contrário, R$ 19,90.'),
+      if (p.variants.isNotEmpty) ...[const SizedBox(height: 18), const Text('Escolha uma variante', style: TextStyle(fontWeight: FontWeight.bold)), Wrap(spacing: 8, children: p.variants.map((v) => ChoiceChip(label: Text(v), selected: variant == v, onSelected: (_) => setState(() => variant = v))).toList())],
+      const SizedBox(height: 22), const Text('Frete estimado', style: TextStyle(fontWeight: FontWeight.bold)), const Text('Frete calculado no checkout: grátis a partir de R\$ 199,00; caso contrário, R\$ 19,90.'),
       const SizedBox(height: 24), FilledButton.icon(onPressed: () { store.add(p, variant); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Adicionado ao carrinho'))); }, icon: const Icon(Icons.add_shopping_cart), label: const Text('Adicionar ao Carrinho')),
       OutlinedButton(onPressed: () { store.add(p, variant); Navigator.push(context, MaterialPageRoute(builder: (_) => const CartPage())); }, child: const Text('Comprar Agora')),
     ]));
@@ -271,7 +271,7 @@ class CartPage extends ConsumerWidget {
   @override Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(storeProvider);
     return Scaffold(appBar: AppBar(title: const Text('Carrinho')), body: s.cart.isEmpty ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.shopping_cart_outlined,size:60), const Text('Seu carrinho está vazio.'), FilledButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage())), child: const Text('Explorar catálogo'))])) : ListView(padding: const EdgeInsets.all(16), children: [
-      ...s.cart.entries.map((e) => Card(child: ListTile(leading: Icon(e.value.product.icon), title: Text(e.value.product.name), subtitle: Text('R$ ${e.value.product.price.toStringAsFixed(2)} • ${e.value.variant}'), trailing: Wrap(crossAxisSize: WrapCrossAlignment.center, children: [IconButton(onPressed: () => s.change(e.key,-1), icon: const Icon(Icons.remove_circle_outline)), Text('${e.value.quantity}'), IconButton(onPressed: () => s.change(e.key,1), icon: const Icon(Icons.add_circle_outline))])))),
+      ...s.cart.entries.map((e) => Card(child: ListTile(leading: Icon(e.value.product.icon), title: Text(e.value.product.name), subtitle: Text('R\$ ${e.value.product.price.toStringAsFixed(2)} • ${e.value.variant}'), trailing: Wrap(crossAxisSize: WrapCrossAlignment.center, children: [IconButton(onPressed: () => s.change(e.key,-1), icon: const Icon(Icons.remove_circle_outline)), Text('${e.value.quantity}'), IconButton(onPressed: () => s.change(e.key,1), icon: const Icon(Icons.add_circle_outline))])))),
       const SizedBox(height: 16), _MoneyRow('Subtotal',s.subtotal), _MoneyRow('Frete',s.shipping), _MoneyRow('Desconto',s.discount),
       Text('Cupom',style: Theme.of(context).textTheme.titleMedium), Row(children: [Expanded(child: TextField(decoration: const InputDecoration(hintText: 'BUCKT10 ou JRAVIP'), onChanged: (v) => s.coupon = v.toUpperCase())), TextButton(onPressed: () { final ok = s.applyCoupon(s.coupon); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? 'Cupom aplicado' : 'Cupom inválido ou não elegível'))); }, child: const Text('Aplicar'))]),
       const Divider(), _MoneyRow('Total',s.total,bold:true),
@@ -279,7 +279,7 @@ class CartPage extends ConsumerWidget {
     ]));
   }
 }
-class _MoneyRow extends StatelessWidget { const _MoneyRow(this.label,this.value,{this.bold=false}); final String label; final double value; final bool bold; @override Widget build(BuildContext context)=>Padding(padding: const EdgeInsets.symmetric(vertical:5),child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween,children:[Text(label,style: TextStyle(fontWeight:bold?FontWeight.bold:null)),Text('R$ ${value.toStringAsFixed(2).replaceAll('.',',')}',style:TextStyle(fontWeight:bold?FontWeight.w900:null))])); }
+class _MoneyRow extends StatelessWidget { const _MoneyRow(this.label,this.value,{this.bold=false}); final String label; final double value; final bool bold; @override Widget build(BuildContext context)=>Padding(padding: const EdgeInsets.symmetric(vertical:5),child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween,children:[Text(label,style: TextStyle(fontWeight:bold?FontWeight.bold:null)),Text('R\$ ${value.toStringAsFixed(2).replaceAll('.',',')}',style:TextStyle(fontWeight:bold?FontWeight.w900:null))])); }
 
 class AccountPage extends ConsumerWidget {
   const AccountPage({super.key});
@@ -307,7 +307,7 @@ class _SellerPageState extends ConsumerState<SellerPage> {
     DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'Departamento'),items:['Eletrônicos','Casa','Moda','Esportes','Acessórios'].map((c)=>DropdownMenuItem(value:c,child:Text(c))).toList(),onChanged:(v)=>setState(()=>category=v??category)),
     const SizedBox(height:14),FilledButton(onPressed:(){final n=name.text.trim(),p=double.tryParse(price.text.replaceAll(',','.'));if(n.isEmpty||p==null||p<=0){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Informe nome e preço válido.')));return;}s.addSellerProduct(n,p,category);name.clear();price.clear();ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Produto adicionado ao catálogo local.')));},child:const Text('Cadastrar produto')),
     const SizedBox(height:22),const Text('Produtos cadastrados nesta sessão',style:TextStyle(fontWeight:FontWeight.bold)),
-    ...s.sellerProducts.map((p)=>ListTile(leading:Icon(p.icon),title:Text(p.name),subtitle:Text('R$ ${p.price.toStringAsFixed(2)} • ${p.category}'))),
+    ...s.sellerProducts.map((p)=>ListTile(leading:Icon(p.icon),title:Text(p.name),subtitle:Text('R\$ ${p.price.toStringAsFixed(2)} • ${p.category}'))),
     const SizedBox(height:12),const Text('Cadastro e vendas são locais. Publicação, câmera/galeria, gráficos e exportação PDF dependem de backend e módulos adicionais.',style:TextStyle(color:Colors.grey)),
   ]));}
 }
@@ -317,11 +317,11 @@ class _CopilotPageState extends State<CopilotPage> {
   final input=TextEditingController(); final messages=<String>['Olá! Sou o BUCKTJRA Copilot local. Pergunte sobre produtos, preços ou cupons.'];
   String answer(String q) {
     final x=q.toLowerCase();
-    if(x.contains('cupom')) return 'Você pode testar BUCKT10 (10% de desconto) ou JRAVIP (R$ 30 em compras a partir de R$ 200).';
+    if(x.contains('cupom')) return 'Você pode testar BUCKT10 (10% de desconto) ou JRAVIP (R\$ 30 em compras a partir de R\$ 200).';
     final found=products.where((p)=>('${p.name} ${p.category} ${p.description}').toLowerCase().contains(x)).toList();
-    if(found.isNotEmpty) return found.take(3).map((p)=>'${p.name}: R$ ${p.price.toStringAsFixed(2)} — ${p.description}').join('\n');
-    if(x.contains('fone')||x.contains('áudio')) return 'Temos Fone Bluetooth Wave por R$ 129,90 e Caixa de Som Pulse por R$ 159,90.';
-    if(x.contains('frete')) return 'O frete demonstrativo é grátis a partir de R$ 199; abaixo disso, R$ 19,90.';
+    if(found.isNotEmpty) return found.take(3).map((p)=>'${p.name}: R\$ ${p.price.toStringAsFixed(2)} — ${p.description}').join('\n');
+    if(x.contains('fone')||x.contains('áudio')) return 'Temos Fone Bluetooth Wave por R\$ 129,90 e Caixa de Som Pulse por R\$ 159,90.';
+    if(x.contains('frete')) return 'O frete demonstrativo é grátis a partir de R\$ 199; abaixo disso, R\$ 19,90.';
     return 'Posso ajudar a encontrar produtos por nome ou departamento e explicar os cupons BUCKT10 e JRAVIP. Esta versão responde localmente, sem IA online.';
   }
   @override void dispose(){input.dispose();super.dispose();}
@@ -352,5 +352,5 @@ class ProductSearch extends SearchDelegate<Product?> {
   List<Product> get results=>products.where((p)=>('${p.name} ${p.category} ${p.description}').toLowerCase().contains(query.toLowerCase())).toList();
   @override Widget buildResults(BuildContext context)=>_results(context);
   @override Widget buildSuggestions(BuildContext context)=>_results(context);
-  Widget _results(BuildContext context)=>ListView(children:results.map((p)=>ListTile(leading:Icon(p.icon),title:Text(p.name),subtitle:Text('R$ ${p.price.toStringAsFixed(2)}'),onTap:()=>close(context,p))).toList());
+  Widget _results(BuildContext context)=>ListView(children:results.map((p)=>ListTile(leading:Icon(p.icon),title:Text(p.name),subtitle:Text('R\$ ${p.price.toStringAsFixed(2)}'),onTap:()=>close(context,p))).toList());
 }
