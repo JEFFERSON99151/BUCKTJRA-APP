@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "language": "pt-BR",
+  "terms": {
+    "fone": [
+      "fone",
+      "headphone",
+      "áudio"
+    ],
+    "smartwatch": [
+      "relógio inteligente",
+      "smartwatch"
+    ],
+    "casa": [
+      "luminária",
+      "garrafa",
+      "organizador"
+    ],
+    "moda": [
+      "camiseta",
+      "moletom",
+      "boné"
+    ],
+    "esportes": [
+      "mochila",
+      "tapete",
+      "garrafa esportiva"
+    ],
+    "acessorios": [
+      "carteira",
+      "óculos",
+      "bolsa"
+    ]
+  }
+}
