@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Create short original UI sound effects using Python's standard library."""
 from pathlib import Path
+import argparse
 import math
 import struct
 import wave
@@ -22,7 +23,9 @@ def tone(path: Path, frequencies: tuple[float, ...], duration: float, gain: floa
         wav.writeframes(data)
 
 def main() -> None:
-    out = Path("output/sounds")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", default="output/sounds")
+    out = Path(parser.parse_args().output)
     out.mkdir(parents=True, exist_ok=True)
     tone(out / "tap.wav", (880.0,), 0.055, 0.16)
     tone(out / "menu.wav", (523.25, 659.25), 0.11, 0.18)
