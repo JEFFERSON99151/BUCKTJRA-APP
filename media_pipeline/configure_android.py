@@ -13,18 +13,17 @@ xml = manifest.read_text(encoding="utf-8")
 if "android.permission.INTERNET" not in xml:
     xml = xml.replace(
         "<application",
-        '    <uses-permission android:name="android.permission.INTERNET" />\\n\\n    <application',
+        '    <uses-permission android:name="android.permission.INTERNET" />\n\n    <application',
         1,
     )
-if re.search(r'<application\\b[^>]*\\bandroid:largeHeap=', xml):
-    xml = re.sub(
-        r'(<application\\b[^>]*?)\\s+android:largeHeap="[^"]*"',
-        r'\\1',
-        xml,
-        count=1,
-    )
 xml = re.sub(
-    r"<application\\b",
+    r'(<application\b[^>]*?)\s+android:largeHeap="[^"]*"',
+    r'\1',
+    xml,
+    count=1,
+)
+xml = re.sub(
+    r"<application\b",
     '<application android:largeHeap="true"',
     xml,
     count=1,
@@ -34,8 +33,8 @@ manifest.write_text(xml, encoding="utf-8")
 build = gradle.read_text(encoding="utf-8")
 if "multiDexEnabled" not in build:
     build, count = re.subn(
-        r"(defaultConfig\\s*\\{)",
-        r"\\1\\n        multiDexEnabled = true",
+        r"(defaultConfig\s*\{)",
+        r"\1\n        multiDexEnabled = true",
         build,
         count=1,
     )
