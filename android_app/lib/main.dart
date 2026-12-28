@@ -100,7 +100,7 @@ class StoreController extends ChangeNotifier {
   double get subtotal => cart.values.fold(0, (v, l) => v + l.product.price * l.quantity);
   double get discount => coupon == 'BUCKT10' ? subtotal * .10 : coupon == 'JRAVIP' ? (subtotal >= 200 ? 30 : 0) : 0;
   double get shipping => subtotal == 0 || subtotal >= 199 ? 0 : 19.90;
-  double get total => (subtotal - discount + shipping).clamp(0, double.infinity);
+  double get total => (subtotal - discount + shipping).clamp(0, double.infinity).toDouble();
   bool applyCoupon(String value) {
     coupon = value.trim().toUpperCase();
     final ok = coupon == 'BUCKT10' || (coupon == 'JRAVIP' && subtotal >= 200);
@@ -327,7 +327,7 @@ class _CopilotPageState extends State<CopilotPage> {
   @override void dispose(){input.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('BUCKTJRA Copilot')),body:Column(children:[
     Expanded(child:ListView(padding:const EdgeInsets.all(16),children:messages.map((m)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Text(m)))).toList())),
-    SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Expanded(child:TextField(controller:input,decoration:const InputDecoration(hintText:'Digite sua dúvida...',border:OutlineInputBorder()),onSubmitted:send)),IconButton(onPressed:send,icon:const Icon(Icons.send))])))
+    SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Expanded(child:TextField(controller:input,decoration:const InputDecoration(hintText:'Digite sua dúvida...',border:OutlineInputBorder()),onSubmitted:(_) => send())),IconButton(onPressed:send,icon:const Icon(Icons.send))])))
   ]));
   void send(){final q=input.text.trim();if(q.isEmpty)return;setState((){messages.add('Você: $q');messages.add('Copilot: ${answer(q)}');input.clear();});}
 }
