@@ -140,8 +140,11 @@ class _StoreHomePageState extends State<StoreHomePage> {
             color: const Color(0xFF17132B),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(color: Colors.white12),
-            image: const DecorationImage(
-              image: AssetImage('assets/images/bucktjra_hero_4k.webp'),
+            image: DecorationImage(
+              image: ResizeImage(
+                const AssetImage('assets/images/bucktjra_hero_4k.webp'),
+                width: 1440,
+              ),
               fit: BoxFit.cover,
               colorFilter: ColorFilter.mode(
                 Color(0x99090A10),
