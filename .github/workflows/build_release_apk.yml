@@ -61,9 +61,17 @@ jobs:
           python ../media_pipeline/configure_android.py
       - name: Version generated Android scaffold
         run: |
+          STASHED=false
+          if ! git diff --quiet || [ -n "$(git ls-files --others --exclude-standard)" ]; then
+            git stash push --include-untracked -m "temporary-generated-android-scaffold"
+            STASHED=true
+          fi
           git fetch origin "${GITHUB_REF_NAME}"
           git rebase "origin/${GITHUB_REF_NAME}"
-          git add android_app/android
+          if [ "$STASHED" = "true" ]; then
+            git stash pop
+          fi
+          git add android_app/android android_app/analysis_options.yaml
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
