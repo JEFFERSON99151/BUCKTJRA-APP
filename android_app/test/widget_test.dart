@@ -7,9 +7,15 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: BucktjraApp()));
 
     expect(find.text('BUCKTJRA'), findsOneWidget);
-    expect(
-      find.text('Desenvolvido por Jefferson Rhuan de Andrade'),
-      findsOneWidget,
+
+    final authorCredit = find.text('Desenvolvido por Jefferson Rhuan de Andrade');
+    await tester.scrollUntilVisible(
+      authorCredit,
+      400,
+      scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
+
+    expect(authorCredit, findsOneWidget);
   });
 }
