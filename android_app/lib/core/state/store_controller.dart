@@ -151,9 +151,14 @@ class StoreController extends ChangeNotifier {
     return order;
   }
 
-  int get completedLocalOrders => orders.length;
-  double get localRevenue => orders.fold(0, (sum, order) => sum + order.total);
-  double get averageTicket => orders.isEmpty ? 0 : localRevenue / orders.length;
+  List<LocalOrder> get completedOrders => orders
+      .where((order) => order.status == 'Pedido local registrado')
+      .toList(growable: false);
+  int get completedLocalOrders => completedOrders.length;
+  double get localRevenue =>
+      completedOrders.fold(0, (sum, order) => sum + order.total);
+  double get averageTicket =>
+      completedOrders.isEmpty ? 0 : localRevenue / completedOrders.length;
   Future<void> setTheme(String value) async {
     themeName = value; themeMode = value == 'Claro' ? ThemeMode.light : ThemeMode.dark;
     await _save(); notifyListeners();
