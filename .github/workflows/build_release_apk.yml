@@ -67,6 +67,7 @@ jobs:
             flutter create --platforms=android --project-name bucktjra_app --org com.bucktjra .
           fi
           python ../media_pipeline/configure_android.py
+          python ../media_pipeline/generate_assets.py --launcher-only
       - name: Version generated Android scaffold
         run: |
           STASHED=false
@@ -109,20 +110,28 @@ jobs:
       - name: Verify APK
         run: |
           test -s android_app/build/app/outputs/flutter-apk/app-release.apk
-          sha256sum android_app/build/app/outputs/flutter-apk/app-release.apk
-          ls -lh android_app/build/app/outputs/flutter-apk/app-release.apk
+          cp android_app/build/app/outputs/flutter-apk/app-release.apk BUCKTJRA-APP.apk
+          sha256sum BUCKTJRA-APP.apk
+          ls -lh BUCKTJRA-APP.apk
       - name: Upload APK and generated media
         uses: actions/upload-artifact@v4
         with:
           name: BUCKTJRA-APP-android-${{ github.sha }}
           path: |
-            android_app/build/app/outputs/flutter-apk/app-release.apk
+            BUCKTJRA-APP.apk
             media_pipeline/output/
           if-no-files-found: error
           retention-days: 14
-      - name: Publish GitHub Release on version tag
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish fixed latest APK release from main
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
-          files: android_app/build/app/outputs/flutter-apk/app-release.apk
+          tag_name: v4.0-live
+          name: BUCKTJRA APP — Latest APK
+          body: "Build oficial mais recente do BUCKTJRA APP. O APK pode ser baixado diretamente pelo arquivo BUCKTJRA-APP.apk."
+          draft: false
+          prerelease: false
+          make_latest: true
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: BUCKTJRA-APP.apk

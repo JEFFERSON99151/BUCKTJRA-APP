@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/state/store_controller.dart';
 import 'features/storefront/presentation/storefront_pages.dart';
+import 'features/splash/presentation/splash_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,7 +23,7 @@ class BucktjraApp extends ConsumerWidget {
     return MaterialApp(
       title: 'BUCKTJRA', debugShowCheckedModeBanner: false,
       theme: ThemeData(useMaterial3: true, colorScheme: cs, scaffoldBackgroundColor: store.themeMode == ThemeMode.light ? null : const Color(0xFF090A10)),
-      home: const StoreShell(),
+      home: const SplashPage(),
     );
   }
 }

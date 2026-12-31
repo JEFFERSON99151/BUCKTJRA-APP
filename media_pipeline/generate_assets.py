@@ -170,16 +170,84 @@ def make_banners(directory: Path) -> list[Path]:
     return outputs
 
 
+
+def make_official_icon(path: Path, size: int = 1024) -> Image.Image:
+    """Render the official BUCKTJRA metallic B launcher mark at high resolution."""
+    scale = size / 1024
+    yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
+    distance = np.sqrt(((xx-size*.48)/(size*.83))**2 + ((yy-size*.42)/(size*.83))**2)
+    glow = np.clip(1.0-distance, 0, 1)
+    pixels = np.zeros((size, size, 3), dtype=np.uint8)
+    pixels[..., 0] = 7 + (glow*4).astype(np.uint8)
+    pixels[..., 1] = 10 + (glow*8).astype(np.uint8)
+    pixels[..., 2] = 20 + (glow*17).astype(np.uint8)
+    image = Image.fromarray(pixels, "RGB").convert("RGBA")
+    glow_layer = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow_layer)
+    gd.ellipse((size*.12, size*.10, size*.88, size*.86), fill=(0, 245, 212, 34))
+    gd.ellipse((size*.20, size*.18, size*.80, size*.82), fill=(255, 211, 107, 24))
+    glow_layer = glow_layer.filter(ImageFilter.GaussianBlur(int(65*scale)))
+    image = Image.alpha_composite(image, glow_layer)
+    draw = ImageDraw.Draw(image, "RGBA")
+    margin = int(74*scale)
+    draw.rounded_rectangle((margin, margin, size-margin, size-margin), radius=int(190*scale),
+                           outline=(0, 245, 212, 105), width=max(2, int(5*scale)))
+    draw.rounded_rectangle((margin+int(12*scale), margin+int(12*scale), size-margin-int(12*scale), size-margin-int(12*scale)),
+                           radius=int(178*scale), outline=(255, 211, 107, 80), width=max(2, int(3*scale)))
+    # Faceted, dimensional monogram B: cyan rear edge, gold outer body, dark inset.
+    outer = [(size*.30,size*.20),(size*.53,size*.20),(size*.69,size*.25),(size*.77,size*.36),
+             (size*.75,size*.46),(size*.69,size*.50),(size*.79,size*.57),(size*.80,size*.69),
+             (size*.72,size*.80),(size*.56,size*.84),(size*.30,size*.84)]
+    shifted = [(x+int(12*scale), y+int(12*scale)) for x,y in outer]
+    draw.polygon(shifted, fill=(0, 245, 212, 180))
+    draw.polygon(outer, fill=(255, 211, 107, 255))
+    inner = [(size*.39,size*.29),(size*.53,size*.29),(size*.63,size*.32),(size*.67,size*.39),
+             (size*.64,size*.45),(size*.53,size*.47),(size*.39,size*.47)]
+    lower = [(size*.39,size*.55),(size*.54,size*.55),(size*.66,size*.58),(size*.69,size*.66),
+             (size*.65,size*.73),(size*.54,size*.75),(size*.39,size*.75)]
+    draw.polygon(inner, fill=(11, 17, 30, 255))
+    draw.polygon(lower, fill=(11, 17, 30, 255))
+    draw.line([(size*.31,size*.20),(size*.31,size*.84)], fill=(255, 244, 204, 255), width=max(3,int(12*scale)))
+    draw.line([(size*.41,size*.51),(size*.65,size*.51)], fill=(0, 245, 212, 235), width=max(2,int(8*scale)))
+    image = image.convert("RGB")
+    image.save(path, "PNG", optimize=True)
+    return image
+
+
+def generate_launcher_assets(repo_root: Path) -> None:
+    output = repo_root / "media_pipeline" / "output"
+    output.mkdir(parents=True, exist_ok=True)
+    master_path = output / "ic_launcher.png"
+    master = make_official_icon(master_path, 1024)
+    res_root = repo_root / "android_app" / "android" / "app" / "src" / "main" / "res"
+    sizes = {"mipmap-mdpi": 48, "mipmap-hdpi": 72, "mipmap-xhdpi": 96,
+             "mipmap-xxhdpi": 144, "mipmap-xxxhdpi": 192}
+    for folder, pixels in sizes.items():
+        destination = res_root / folder
+        destination.mkdir(parents=True, exist_ok=True)
+        master.resize((pixels, pixels), Image.Resampling.LANCZOS).save(destination / "ic_launcher.png", "PNG", optimize=True)
+    logo = repo_root / "android_app" / "assets" / "images" / "logo_bucktjra.png"
+    logo.parent.mkdir(parents=True, exist_ok=True)
+    master.save(logo, "PNG", optimize=True)
+    print("[brand] generated 1024px master, five Android mipmap sizes and Flutter logo asset")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default="media_pipeline/output")
+    parser.add_argument("--launcher-only", action="store_true", help="Generate the official launcher icon and stop.")
     parser.add_argument(
         "--app-assets",
         default=None,
         help="Optional Flutter assets directory receiving the generated images.",
     )
     args = parser.parse_args()
+    repo_root = Path(__file__).resolve().parents[1]
+    if args.launcher_only:
+        generate_launcher_assets(repo_root)
+        return
     output = Path(args.output)
+    generate_launcher_assets(repo_root)
     products = output / "images" / "products"
     products.mkdir(parents=True, exist_ok=True)
     output.mkdir(parents=True, exist_ok=True)

@@ -9,7 +9,7 @@
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <application android:largeHeap="true"
-        android:label="bucktjra_app"
+        android:label="BUCKTJRA APP"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

@@ -10,6 +10,9 @@ if not manifest.is_file() or not gradle.is_file():
     raise SystemExit("Flutter Android scaffold is incomplete; expected manifest and build.gradle.kts")
 
 xml = manifest.read_text(encoding="utf-8")
+xml, label_count = re.subn(r'android:label="[^"]*"', 'android:label="BUCKTJRA APP"', xml, count=1)
+if label_count != 1:
+    raise SystemExit("Could not set the official BUCKTJRA APP label in AndroidManifest.xml")
 for permission in (
     "android.permission.INTERNET",
     "android.permission.ACCESS_FINE_LOCATION",
