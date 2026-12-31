@@ -80,7 +80,7 @@ jobs:
           if [ "$STASHED" = "true" ]; then
             git stash pop
           fi
-          git add android_app/android android_app/analysis_options.yaml
+          git add android_app/android android_app/analysis_options.yaml android_app/assets/images/logo_bucktjra.png
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -89,6 +89,7 @@ jobs:
           fi
       - name: Verify required Android permissions
         run: |
+          grep -q 'android:label="BUCKTJRA APP"' android_app/android/app/src/main/AndroidManifest.xml
           for permission in android.permission.INTERNET android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION android.permission.REQUEST_INSTALL_PACKAGES com.termux.permission.RUN_COMMAND; do
             grep -q "$permission" android_app/android/app/src/main/AndroidManifest.xml
           done
