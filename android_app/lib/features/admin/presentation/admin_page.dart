@@ -72,7 +72,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
         throw http.ClientException('HTTP ${response.statusCode}');
       }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
-      _runs = (data['workflow_runs'] as List<dynamic>? ?? const [])
+      _runs = (data['workflow_runs'] as List<dynamic>? ?? [])
           .whereType<Map<String, dynamic>>().toList();
     } catch (error) {
       _log('GitHub Actions: $error');
@@ -161,14 +161,14 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
       backgroundColor: const Color(0xFF070B12),
       appBar: AppBar(
         backgroundColor: const Color(0xFF0C1420),
-        title: const Text('Menu de administrador',
+        title: Text('Menu de administrador',
           style: TextStyle(color: neon, fontWeight: FontWeight.w800)),
         bottom: TabBar(
           controller: _tabs,
           indicatorColor: neon,
           labelColor: neon,
           unselectedLabelColor: Colors.white60,
-          tabs: const [
+          tabs: [
             Tab(icon: Icon(Icons.terminal), text: 'Termux'),
             Tab(icon: Icon(Icons.account_tree), text: 'GitHub'),
             Tab(icon: Icon(Icons.system_update), text: 'OTA / IA'),
@@ -182,8 +182,8 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
   }
 
   Widget _card(Widget child) => Container(
-    margin: const EdgeInsets.all(12),
-    padding: const EdgeInsets.all(14),
+    margin: EdgeInsets.all(12),
+    padding: EdgeInsets.all(14),
     decoration: BoxDecoration(
       color: const Color(0xFF101A27),
       borderRadius: BorderRadius.circular(14),
@@ -195,14 +195,14 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
     _card(Row(children: [
       Icon(Icons.circle, size: 11,
         color: _online ? Colors.greenAccent : Colors.redAccent),
-      const SizedBox(width: 9),
+      SizedBox(width: 9),
       Expanded(child: Text(_online ? '127.0.0.1:8765 ONLINE' : '127.0.0.1:8765 OFFLINE')),
-      IconButton(onPressed: _refreshBridge, icon: const Icon(Icons.refresh, color: neon)),
+      IconButton(onPressed: _refreshBridge, icon: Icon(Icons.refresh, color: neon)),
       IconButton(onPressed: () async {
         await _bridge.autoStart();
         await Future<void>.delayed(const Duration(seconds: 2));
         await _refreshBridge();
-      }, icon: const Icon(Icons.play_arrow, color: neon)),
+      }, icon: Icon(Icons.play_arrow, color: neon)),
     ])),
     _card(Wrap(spacing: 8, runSpacing: 8, children: [
       for (final task in ['status', 'git_sync', 'arch_map', 'self_heal'])
@@ -210,19 +210,19 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
     ])),
     _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        const Expanded(child: Text('SAÍDA DO TERMINAL',
+        Expanded(child: Text('SAÍDA DO TERMINAL',
           style: TextStyle(color: neon, fontWeight: FontWeight.bold))),
         IconButton(onPressed: () => Clipboard.setData(
           ClipboardData(text: _terminal.join('\n'))),
-          icon: const Icon(Icons.copy, color: Colors.white70)),
+          icon: Icon(Icons.copy, color: Colors.white70)),
       ]),
       Container(
         constraints: const BoxConstraints(minHeight: 190, maxHeight: 330),
         width: double.infinity,
-        padding: const EdgeInsets.all(10),
+        padding: EdgeInsets.all(10),
         decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(8)),
         child: SingleChildScrollView(child: SelectableText(_terminal.join('\n'),
-          style: const TextStyle(color: Color(0xFF8AFFC1),
+          style: TextStyle(color: Color(0xFF8AFFC1),
             fontFamily: 'monospace', fontSize: 12))),
       ),
     ])),
@@ -230,12 +230,12 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
 
   Widget _githubPanel(Color neon) => ListView(children: [
     _card(Row(children: [
-      const Expanded(child: Text('ÚLTIMAS EXECUÇÕES',
+      Expanded(child: Text('ÚLTIMAS EXECUÇÕES',
         style: TextStyle(color: neon, fontWeight: FontWeight.bold))),
       IconButton(onPressed: _loadingRuns ? null : _loadRuns,
-        icon: const Icon(Icons.refresh, color: neon)),
+        icon: Icon(Icons.refresh, color: neon)),
     ])),
-    if (_loadingRuns) const Center(child: Padding(
+    if (_loadingRuns) Center(child: Padding(
       padding: EdgeInsets.all(20), child: CircularProgressIndicator())),
     for (final run in _runs)
       _card(ListTile(
@@ -246,13 +246,13 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
           color: run['conclusion'] == 'success' ? Colors.greenAccent :
             run['conclusion'] == 'failure' ? Colors.redAccent : Colors.amber),
         title: Text(run['name'] as String? ?? 'Workflow',
-          style: const TextStyle(color: Colors.white)),
+          style: TextStyle(color: Colors.white)),
         subtitle: Text(
           '${run['display_title'] ?? run['head_branch'] ?? 'Build'}\n${run['created_at'] ?? ''}',
-          style: const TextStyle(color: Colors.white60, fontSize: 11)),
+          style: TextStyle(color: Colors.white60, fontSize: 11)),
         isThreeLine: true,
         trailing: Text(run['status'] as String? ?? '',
-          style: const TextStyle(color: neon, fontSize: 10)),
+          style: TextStyle(color: neon, fontSize: 10)),
       )),
   ]);
 
@@ -262,47 +262,47 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
       builder: (context, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('ATUALIZADOR OTA',
+          Text('ATUALIZADOR OTA',
             style: TextStyle(color: neon, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Text(_ota.status, style: const TextStyle(color: Colors.white70)),
+          SizedBox(height: 8),
+          Text(_ota.status, style: TextStyle(color: Colors.white70)),
           if (_ota.downloading) ...[
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             LinearProgressIndicator(value: _ota.progress == 0 ? null : _ota.progress),
           ],
           if (_ota.error != null)
-            Text(_ota.error!, style: const TextStyle(color: Colors.redAccent)),
-          const SizedBox(height: 8),
+            Text(_ota.error!, style: TextStyle(color: Colors.redAccent)),
+          SizedBox(height: 8),
           Wrap(spacing: 8, children: [
             OutlinedButton(onPressed: _ota.checking ? null : _ota.checkForUpdate,
-              child: const Text('Verificar release')),
+              child: Text('Verificar release')),
             FilledButton(onPressed: _ota.downloading ? null : _ota.downloadAndInstall,
-              child: const Text('Baixar e instalar APK')),
+              child: Text('Baixar e instalar APK')),
           ]),
         ],
       ),
     )),
     _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('DESPACHANTE DE IA — GITHUB ISSUES',
+      Text('DESPACHANTE DE IA — GITHUB ISSUES',
         style: TextStyle(color: neon, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 8),
+      SizedBox(height: 8),
       TextField(controller: _token, obscureText: true,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           labelText: 'GitHub Personal Access Token',
           hintText: 'Token com permissão Issues: Read and write')),
       Align(alignment: Alignment.centerRight,
         child: TextButton(onPressed: _saveToken,
-          child: const Text('Salvar token localmente'))),
+          child: Text('Salvar token localmente'))),
       TextField(controller: _prompt, minLines: 3, maxLines: 7,
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           labelText: 'Ordem para a IA',
           hintText: 'Descreva a tarefa que deve ser executada...',
           alignLabelWithHint: true)),
-      const SizedBox(height: 10),
+      SizedBox(height: 10),
       SizedBox(width: double.infinity,
         child: FilledButton.icon(
           onPressed: _sending ? null : _dispatchIssue,
-          icon: const Icon(Icons.send),
+          icon: Icon(Icons.send),
           label: Text(_sending ? 'Enviando...' : 'Criar Issue ai-task'))),
     ])),
   ]);
