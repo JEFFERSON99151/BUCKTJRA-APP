@@ -1,0 +1,130 @@
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/product.dart';
+import '../../features/storefront/data/catalog.dart';
+
+final storeProvider = ChangeNotifierProvider<StoreController>((ref) => StoreController());
+
+class CartLine {
+  CartLine(this.product, this.quantity, {this.variant = ''});
+  final Product product;
+  int quantity;
+  final String variant;
+}
+
+class StoreController extends ChangeNotifier {
+  StoreController() { _load(); }
+  final Map<String, CartLine> cart = {};
+  final List<Product> sellerProducts = [];
+  final List<String> orders = [];
+  final AudioPlayer _audio = AudioPlayer();
+  ThemeMode themeMode = ThemeMode.dark;
+  String themeName = 'Escuro OLED';
+  bool sound = true, haptics = true;
+  double volume = .45;
+  String coupon = '';
+  String lastOrder = '';
+
+  Future<void> _load() async {
+    final p = await SharedPreferences.getInstance();
+    themeName = p.getString('theme') ?? 'Escuro OLED';
+    for (final savedLine in p.getStringList('cart') ?? const <String>[]) {
+      final separator = savedLine.lastIndexOf('|');
+      if (separator <= 0) continue;
+      final savedKey = savedLine.substring(0, separator);
+      final quantity = int.tryParse(savedLine.substring(separator + 1)) ?? 0;
+      if (quantity <= 0) continue;
+      final idSeparator = savedKey.indexOf(':');
+      final productId = idSeparator < 0 ? savedKey : savedKey.substring(0, idSeparator);
+      final selectedVariant = idSeparator < 0 ? '' : savedKey.substring(idSeparator + 1);
+      Product? product;
+      for (final item in products) {
+        if (item.id == productId) {
+          product = item;
+          break;
+        }
+      }
+      if (product != null) {
+        cart[savedKey] = CartLine(product, quantity, variant: selectedVariant);
+      }
+    }
+    sound = p.getBool('sound') ?? true;
+    haptics = p.getBool('haptics') ?? true;
+    volume = p.getDouble('volume') ?? .45;
+    themeMode = themeName == 'Claro' ? ThemeMode.light : ThemeMode.dark;
+    notifyListeners();
+  }
+  Future<void> _save() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('theme', themeName);
+    await p.setBool('sound', sound);
+    await p.setBool('haptics', haptics);
+    await p.setDouble('volume', volume);
+  }
+  Future<void> feedback([String file = 'tap.wav']) async {
+    if (haptics) { HapticFeedback.selectionClick(); }
+    if (sound) {
+      try { await _audio.setVolume(volume); await _audio.play(AssetSource('sounds/$file')); } catch (_) {}
+    }
+  }
+  void add(Product product, [String variant = '']) {
+    final key = '${product.id}:$variant';
+    if (cart.containsKey(key)) {
+      cart[key]!.quantity++;
+    } else {
+      cart[key] = CartLine(product, 1, variant: variant);
+    }
+    if (haptics) HapticFeedback.mediumImpact();
+    if (sound) {
+      _audio.setVolume(volume).then((_) {
+        return _audio.play(AssetSource('sounds/cart_add_chime.wav'));
+      }).catchError((_) {});
+    }
+    notifyListeners();
+    _persistCart();
+  }
+  void change(String key, int delta) {
+    final line = cart[key];
+    if (line == null) { return; }
+    line.quantity += delta;
+    if (line.quantity <= 0) { cart.remove(key); }
+    notifyListeners(); _persistCart();
+  }
+  Future<void> _persistCart() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList('cart', cart.entries.map((e) => '${e.key}|${e.value.quantity}').toList());
+  }
+  double get subtotal => cart.values.fold(0, (v, l) => v + l.product.price * l.quantity);
+  double get discount => coupon == 'BUCKT10' ? subtotal * .10 : coupon == 'JRAVIP' ? (subtotal >= 200 ? 30 : 0) : 0;
+  double get shipping => subtotal == 0 || subtotal >= 199 ? 0 : 19.90;
+  double get total => (subtotal - discount + shipping).clamp(0, double.infinity).toDouble();
+  bool applyCoupon(String value) {
+    coupon = value.trim().toUpperCase();
+    final ok = coupon == 'BUCKT10' || (coupon == 'JRAVIP' && subtotal >= 200);
+    if (!ok) { coupon = ''; }
+    notifyListeners(); return ok;
+  }
+  String checkout() {
+    if (cart.isEmpty) { return ''; }
+    lastOrder = 'BJR-${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}';
+    orders.insert(0, lastOrder); cart.clear(); coupon = '';
+    notifyListeners(); _persistCart(); feedback('success.wav'); return lastOrder;
+  }
+  Future<void> setTheme(String value) async {
+    themeName = value; themeMode = value == 'Claro' ? ThemeMode.light : ThemeMode.dark;
+    await _save(); notifyListeners();
+  }
+  Future<void> setSound(bool value) async { sound = value; await _save(); notifyListeners(); }
+  Future<void> setHaptics(bool value) async { haptics = value; await _save(); notifyListeners(); }
+  Future<void> setVolume(double value) async { volume = value; await _save(); notifyListeners(); }
+  void addSellerProduct(String name, double price, String category) {
+    sellerProducts.add(Product('seller-${DateTime.now().microsecondsSinceEpoch}',name,category,price,price,5,'Produto cadastrado localmente pelo vendedor.',Icons.inventory_2));
+    notifyListeners();
+  }
+  @override
+  void dispose() { _audio.dispose(); super.dispose(); }
+}
