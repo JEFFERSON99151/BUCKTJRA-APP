@@ -247,7 +247,6 @@ def main() -> None:
         generate_launcher_assets(repo_root)
         return
     output = Path(args.output)
-    generate_launcher_assets(repo_root)
     products = output / "images" / "products"
     products.mkdir(parents=True, exist_ok=True)
     output.mkdir(parents=True, exist_ok=True)

@@ -129,7 +129,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
                         borderRadius: BorderRadius.circular(20),
                         child: const LinearProgressIndicator(
                           minHeight: 3,
-                          backgroundColor: Color(0x332FFFFFF),
+                          backgroundColor: Color(0x332F3F5F),
                           valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF00F5D4)),
                         ),
                       ),
