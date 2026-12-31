@@ -19,6 +19,9 @@ venv/
 .coverage
 dist/
 media_pipeline/output/
+android_app/assets/images/bucktjra_hero_4k.webp
+android_app/assets/images/products/*.webp
+android_app/assets/images/products/sources.json
 *.gguf
 *.onnx
 *.pt
