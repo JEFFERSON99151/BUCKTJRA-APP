@@ -63,6 +63,9 @@ def main() -> None:
     write_wav(out / "cart_add.wav", chime)
     write_wav(out / "success.wav", simple_tone((523.25, 659.25, 783.99), .32, .2))
     write_wav(out / "alert.wav", simple_tone((330.0, 247.0), .22, .18))
+    write_wav(out / "checkout_success.wav", simple_tone((523.25, 659.25, 783.99, 1046.5), .72, .20))
+    write_wav(out / "color_whoosh.wav", simple_tone((180.0, 260.0, 390.0), .62, .16))
+    write_wav(out / "ui_tap.wav", simple_tone((920.0, 1840.0), .075, .20))
     print(f"Generated UI sounds in {out}; cart chime duration: {len(chime)/RATE:.2f}s")
 
 if __name__ == "__main__":
