@@ -1,0 +1,16 @@
+{
+  "name": "BUCKTJRA-APP Full Stack Environment",
+  "image": "https://microsoft.com",
+  "features": {
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.11"
+    },
+    "ghcr.io/devcontainers/features/java:1": {
+      "version": "17"
+    },
+    "ghcr.io/devcontainers-community/features/flutter:0": {
+      "version": "stable"
+    }
+  },
+  "postCreateCommand": "git lfs install && pip install pillow numpy scipy && cd android_app && flutter pub get"
+}
