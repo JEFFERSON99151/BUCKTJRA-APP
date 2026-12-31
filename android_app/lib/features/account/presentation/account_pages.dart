@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/state/store_controller.dart';
-import '../seller/presentation/seller_page.dart';
-import '../settings/presentation/settings_page.dart';
-import '../ai_concierge/presentation/copilot_page.dart';
+import '../../seller/presentation/seller_page.dart';
+import '../../settings/presentation/settings_page.dart';
+import '../../ai_concierge/presentation/copilot_page.dart';
 
 class AccountPage extends ConsumerWidget {
   const AccountPage({super.key});
