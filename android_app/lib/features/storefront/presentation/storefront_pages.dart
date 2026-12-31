@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../services/hot_ui_service.dart';
+import '../../../services/termux_bridge_service.dart';
+import '../../admin/presentation/admin_page.dart';
 
 import '../../../core/models/product.dart';
 import '../../../core/state/store_controller.dart';
@@ -20,6 +23,58 @@ class StoreShell extends ConsumerStatefulWidget {
 }
 class _StoreShellState extends ConsumerState<StoreShell> {
   int tab = 0;
+  int _logoTaps = 0;
+  DateTime? _lastLogoTap;
+  final _bridge = TermuxBridgeService();
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _bridge.autoStart());
+  }
+  void _onLogoTap() {
+    final now = DateTime.now();
+    if (_lastLogoTap == null || now.difference(_lastLogoTap!) > const Duration(seconds: 2)) _logoTaps = 0;
+    _lastLogoTap = now;
+    _logoTaps++;
+    if (_logoTaps >= 3) {
+      _logoTaps = 0;
+      _showAdminPassword();
+    }
+  }
+  Future<void> _showAdminPassword() async {
+    final controller = TextEditingController();
+    var invalid = false;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Acesso restrito'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            obscureText: true,
+            maxLength: 10,
+            decoration: InputDecoration(labelText: 'Senha de administrador', errorText: invalid ? 'Senha incorreta' : null),
+            onSubmitted: (value) {
+              if (value == 'jeffx7@') { Navigator.pop(dialogContext, true); }
+              else { setDialogState(() => invalid = true); }
+            },
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () {
+              if (controller.text == 'jeffx7@') Navigator.pop(dialogContext, true);
+              else setDialogState(() => invalid = true);
+            }, child: const Text('Entrar')),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (accepted == true && mounted) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminPage()));
+    }
+  }
   void go(int index) { ref.read(storeProvider).feedback('menu.wav'); setState(() => tab = index); }
   Widget _menuItem(IconData icon, String label, VoidCallback onTap) => ListTile(
         leading: Icon(icon),
@@ -98,7 +153,7 @@ class _StoreShellState extends ConsumerState<StoreShell> {
           ),
         ),
       ),
-      appBar: AppBar(title: const Text('BUCKTJRA', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2)), actions: [
+      appBar: AppBar(title: GestureDetector(onTap: _onLogoTap, child: const Text('BUCKTJRA', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2))), actions: [
         IconButton(tooltip: 'Buscar produtos', onPressed: () { store.feedback(); showSearch(context: context, delegate: ProductSearch()); }, icon: const Icon(Icons.search)),
         IconButton(tooltip: 'Configurações', onPressed: () { store.feedback(); Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())); }, icon: const Icon(Icons.settings_outlined)),
       ]),
@@ -123,6 +178,17 @@ class HomePage extends ConsumerStatefulWidget {
 }
 
 class _HomePageState extends ConsumerState<HomePage> {
+  final HotUiService _hotUi = HotUiService();
+  @override
+  void initState() {
+    super.initState();
+    _hotUi.initialize();
+  }
+  @override
+  void dispose() {
+    _hotUi.dispose();
+    super.dispose();
+  }
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(storeProvider);
@@ -131,6 +197,25 @@ class _HomePageState extends ConsumerState<HomePage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        AnimatedBuilder(
+          animation: _hotUi,
+          builder: (context, _) {
+            final config = _hotUi.config;
+            if (config.bannerTitle.isEmpty && config.announcement.isEmpty && config.discountPercent == 0) return const SizedBox.shrink();
+            return Card(
+              color: config.accentColor.withOpacity(0.13),
+              shape: RoundedRectangleBorder(side: BorderSide(color: config.accentColor.withOpacity(0.7)), borderRadius: BorderRadius.circular(16)),
+              child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (config.bannerTitle.isNotEmpty) Text(config.bannerTitle, style: TextStyle(color: config.accentColor, fontWeight: FontWeight.w900)),
+                if (config.bannerSubtitle.isNotEmpty) Text(config.bannerSubtitle),
+                if (config.announcement.isNotEmpty) Text(config.announcement),
+                if (config.discountPercent > 0) Text('DESCONTO RELÂMPAGO: ' + config.discountPercent.toString() + '%', style: TextStyle(color: config.accentColor, fontWeight: FontWeight.bold)),
+                Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _hotUi.isSyncing ? null : _hotUi.synchronize, icon: const Icon(Icons.sync), label: Text(_hotUi.isSyncing ? 'Sincronizando...' : 'Sincronizar agora'))),
+                if (_hotUi.lastError != null) Text('Configuração em cache: ' + _hotUi.lastError!, style: const TextStyle(fontSize: 10, color: Colors.white54)),
+              ])),
+            );
+          },
+        ),
         _HeroCarousel(
           onOpenProduct: (product) {
             store.feedback('menu.wav');

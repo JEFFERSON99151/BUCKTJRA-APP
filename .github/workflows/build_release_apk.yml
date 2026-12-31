@@ -86,6 +86,11 @@ jobs:
             git commit -m "build(android): version Flutter Android scaffold [skip ci]"
             git push
           fi
+      - name: Verify required Android permissions
+        run: |
+          for permission in android.permission.INTERNET android.permission.ACCESS_FINE_LOCATION android.permission.ACCESS_COARSE_LOCATION android.permission.REQUEST_INSTALL_PACKAGES com.termux.permission.RUN_COMMAND; do
+            grep -q "$permission" android_app/android/app/src/main/AndroidManifest.xml
+          done
       - name: Resolve packages
         working-directory: android_app
         run: flutter pub get

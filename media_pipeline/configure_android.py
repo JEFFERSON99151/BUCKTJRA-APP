@@ -14,6 +14,8 @@ for permission in (
     "android.permission.INTERNET",
     "android.permission.ACCESS_FINE_LOCATION",
     "android.permission.ACCESS_COARSE_LOCATION",
+    "android.permission.REQUEST_INSTALL_PACKAGES",
+    "com.termux.permission.RUN_COMMAND",
 ):
     if permission not in xml:
         xml = xml.replace(
@@ -46,4 +48,4 @@ if "multiDexEnabled" not in build:
     if count != 1:
         raise SystemExit("Could not locate defaultConfig block in app/build.gradle.kts")
 gradle.write_text(build, encoding="utf-8")
-print("Android scaffold configured: INTERNET, largeHeap=true and multidex.")
+print("Android scaffold configured: network, location, package install, Termux command, largeHeap and multidex.")
