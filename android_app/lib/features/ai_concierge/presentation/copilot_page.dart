@@ -10,7 +10,7 @@ class _CopilotPageState extends State<CopilotPage> {
     if(x.contains('cupom')) { return 'Você pode testar BUCKT10 (10% de desconto) ou JRAVIP (R\$ 30 em compras a partir de R\$ 200).'; }
     final found=products.where((p)=>('${p.name} ${p.category} ${p.description}').toLowerCase().contains(x)).toList();
     if(found.isNotEmpty) { return found.take(3).map((p)=>'${p.name}: R\$ ${p.price.toStringAsFixed(2)} — ${p.description}').join('\n'); }
-    if(x.contains('fone')||x.contains('áudio')) { return 'Temos Fone Bluetooth Wave por R\$ 129,90 e Caixa de Som Pulse por R\$ 159,90.'; }
+    if(x.contains('fone')||x.contains('áudio')) { return products.where((p) => p.id == 'e01' || p.id == 'e03').map((p) => '${p.name}: R\$ ${p.price.toStringAsFixed(2)}').join('\\n'); }
     if(x.contains('frete')) { return 'O frete demonstrativo é grátis a partir de R\$ 199; abaixo disso, R\$ 19,90.'; }
     return 'Posso ajudar a encontrar produtos por nome ou departamento e explicar os cupons BUCKT10 e JRAVIP. Esta versão responde localmente, sem IA online.';
   }
