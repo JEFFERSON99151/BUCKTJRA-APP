@@ -135,6 +135,41 @@ def make_hero(path: Path) -> None:
     image.convert("RGB").save(path, "WEBP", quality=94, method=6)
 
 
+
+def make_banners(directory: Path) -> list[Path]:
+    directory.mkdir(parents=True, exist_ok=True)
+    width, height = 3840, 1440
+    campaigns = [
+        ("OFERTAS QUE INSPIRAM", "Seleção especial para transformar sua rotina.", (75, 48, 128)),
+        ("TECNOLOGIA EM DESTAQUE", "Inovação e praticidade em cada detalhe.", (35, 83, 120)),
+        ("ESTILO PARA VOCÊ", "Descubra produtos que combinam com seu momento.", (120, 58, 85)),
+        ("CASA COM PERSONALIDADE", "Detalhes inteligentes para viver melhor.", (42, 100, 83)),
+        ("SEU PRÓXIMO FAVORITO", "Explore novidades na BUCKTJRA.", (115, 82, 42)),
+    ]
+    outputs = []
+    for index, (headline, subtitle, accent) in enumerate(campaigns, 1):
+        yy, xx = np.mgrid[0:height, 0:width].astype(np.float32)
+        glow = np.clip(1 - np.sqrt(((xx-width*.76)/(width*.72))**2 + ((yy-height*.42)/(height*.95))**2), 0, 1)
+        pixels = np.zeros((height, width, 3), dtype=np.uint8)
+        for channel, base in enumerate((8, 10, 20)):
+            pixels[..., channel] = np.clip(base + glow * (accent[channel] - base), 0, 255)
+        image = Image.fromarray(pixels, "RGB").convert("RGBA")
+        layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        ld.ellipse((width*.64, -height*.3, width*1.1, height*1.25), outline=(*accent, 170), width=18)
+        layer = layer.filter(ImageFilter.GaussianBlur(20))
+        image = Image.alpha_composite(image, layer)
+        draw = ImageDraw.Draw(image)
+        draw.rounded_rectangle((90, 90, width-90, height-90), radius=72, outline=(220, 205, 255, 90), width=5)
+        draw.text((width*.09, height*.30), "BUCKTJRA", font=font(112), fill=(220, 205, 255, 255))
+        draw.text((width*.09, height*.46), headline, font=font(142), fill=(255, 255, 255, 255))
+        draw.text((width*.092, height*.66), subtitle, font=font(54), fill=(220, 218, 235, 255))
+        path = directory / f"promo_{index:02d}.webp"
+        image.convert("RGB").save(path, "WEBP", quality=95, method=6)
+        outputs.append(path)
+    return outputs
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default="media_pipeline/output")
@@ -149,12 +184,17 @@ def main() -> None:
     products.mkdir(parents=True, exist_ok=True)
     output.mkdir(parents=True, exist_ok=True)
     make_hero(output / "bucktjra_hero_4k.webp")
+    banners = make_banners(output / "images" / "banners")
     for name, url in PRODUCT_SOURCES.items():
         download_product(name, url, products / f"{name}.webp")
 
     if args.app_assets:
         app_assets = Path(args.app_assets)
         app_products = app_assets / "images" / "products"
+        app_banners = app_assets / "images" / "banners"
+        app_banners.mkdir(parents=True, exist_ok=True)
+        for banner in banners:
+            shutil.copy2(banner, app_banners / banner.name)
         app_products.mkdir(parents=True, exist_ok=True)
         shutil.copy2(output / "bucktjra_hero_4k.webp", app_assets / "images" / "bucktjra_hero_4k.webp")
         for image_path in products.glob("*.webp"):
@@ -162,7 +202,7 @@ def main() -> None:
         if len(list(app_products.glob("*.webp"))) < len(PRODUCT_SOURCES):
             raise RuntimeError("Not all ten product images were copied to Flutter assets.")
 
-    print(f"Generated hero and {len(PRODUCT_SOURCES)} individual product images in {output}")
+    print(f"Generated hero, {len(PRODUCT_SOURCES)} product images and {len(banners)} banners in {output}")
 
 
 if __name__ == "__main__":
