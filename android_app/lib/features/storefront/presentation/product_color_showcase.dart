@@ -27,7 +27,6 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
   late final AnimationController _controller;
   double _dragRotation = 0;
   Timer? _returnTimer;
-  ui.FragmentProgram? _fragmentProgram;
   ui.FragmentShader? _productShader;
   ui.FragmentShader? _auraShader;
   bool _shaderLoadFailed = false;
@@ -49,13 +48,11 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
         'shaders/holographic_metallic.frag',
       );
       if (!mounted) {
-        program.dispose();
         return;
       }
       final productShader = program.fragmentShader();
       final auraShader = program.fragmentShader();
       setState(() {
-        _fragmentProgram = program;
         _productShader = productShader;
         _auraShader = auraShader;
       });
@@ -141,7 +138,6 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
     _returnTimer?.cancel();
     _productShader?.dispose();
     _auraShader?.dispose();
-    _fragmentProgram?.dispose();
     _controller.dispose();
     super.dispose();
   }
