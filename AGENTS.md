@@ -16,3 +16,7 @@
 - **Pilar 1 — Hot-UI Remota (`live_config.json`):** O app deve sincronizar periodicamente `https://githubusercontent.com` (com cache local) para atualizar cores de destaque, faixas promocionais e anúncios em tempo real sem recompilar APK.
 - **Pilar 2 — Console Secreto Overlord & Ponte Termux (`127.0.0.1:8765`):** Tocar 5 vezes no título `BUCKTJRA` na barra superior abre a `OverlordConsolePage`, que conecta via HTTP/WebSocket ao nó local do Termux (`termux_node/termux_bridge.py`), exibe o status do GitHub Actions via API pública do GitHub e permite disparar Issues/comandos para a IA usando um GitHub Token salvo localmente no aparelho.
 - **Pilar 3 — Auto-Atualizador In-App (OTA via GitHub Releases):** O app consulta `https://github.com`, compara a versão com a instalada e permite baixar e abrir o instalador do APK diretamente dentro do aplicativo (com permissão `REQUEST_INSTALL_PACKAGES` no AndroidManifest).
+
+## 10. Menu de Administrador & Auto-Start Termux
+- **Acesso Secreto:** 3 toques no título `BUCKTJRA` na barra superior abrem um diálogo de autenticação com campo de senha (máximo 10 caracteres). A senha exata é `jeffx7@`. Ao validar, abre a tela **"Menu de administrador"**.
+- **Auto-Start da Ponte Termux:** Ao iniciar o app (e também via botão no Menu de administrador), dispare via Android Intent (`com.termux.RUN_COMMAND`) o script `/data/data/com.termux/files/home/BUCKTJRA-APP/BUCKTJRA-APP/termux_node/start_bridge.sh` em segundo plano (`com.termux.RUN_COMMAND_BACKGROUND = true`), com fallback silencioso caso o Termux não esteja instalado.
