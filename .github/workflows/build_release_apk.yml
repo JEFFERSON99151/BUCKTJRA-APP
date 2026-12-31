@@ -53,7 +53,7 @@ jobs:
           test -s android_app/assets/sounds/menu.wav
           test -s android_app/assets/sounds/cart_add.wav
           test -s android_app/assets/sounds/cart_add_chime.wav
-          for product in wave_pro active_ultra pulse_360 gan_65w aluminum_stand aura_lamp velocity_x techshield aviator_carbon smart_hydro; do test -s "android_app/assets/images/products/$product.webp"; done
+          for product in fone_wave_pro smartwatch_active caixa_pulse_360 carregador_gan_65w suporte_articulado luminaria_aura tenis_velocity_x mochila_techshield oculos_aviador garrafa_smart_hydro; do test -s "android_app/assets/images/products/$product.webp"; done
           test -s android_app/assets/sounds/success.wav
           test -s android_app/assets/sounds/alert.wav
       - name: Create and configure Android platform scaffold
