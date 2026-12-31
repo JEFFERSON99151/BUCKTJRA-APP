@@ -8,7 +8,7 @@ class CartPage extends ConsumerWidget {
   const CartPage({super.key});
   @override Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(storeProvider);
-    return Scaffold(appBar: AppBar(title: const Text('Carrinho')), body: s.cart.isEmpty ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.shopping_cart_outlined,size:60), const Text('Seu carrinho está vazio.'), FilledButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage())), child: const Text('Explorar catálogo'))])) : ListView(padding: const EdgeInsets.all(16), children: [
+    return Scaffold(appBar: AppBar(title: const Text('Carrinho')), body: s.cart.isEmpty ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.shopping_cart_outlined,size:60), const Text('Seu carrinho está vazio.'), FilledButton(onPressed: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Acesse a aba Categorias para explorar a vitrine.'))), child: const Text('Explorar catálogo'))])) : ListView(padding: const EdgeInsets.all(16), children: [
       ...s.cart.entries.map((e) => Card(child: ListTile(
         leading: SizedBox(
           width: 58,
@@ -31,7 +31,7 @@ class CartPage extends ConsumerWidget {
       const SizedBox(height: 16), _MoneyRow('Subtotal',s.subtotal), _MoneyRow('Frete',s.shipping), _MoneyRow('Desconto',s.discount),
       Text('Cupom',style: Theme.of(context).textTheme.titleMedium), Row(children: [Expanded(child: TextField(decoration: const InputDecoration(hintText: 'BUCKT10 ou JRAVIP'), onChanged: (v) => s.coupon = v.toUpperCase())), TextButton(onPressed: () { final ok = s.applyCoupon(s.coupon); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? 'Cupom aplicado' : 'Cupom inválido ou não elegível'))); }, child: const Text('Aplicar'))]),
       const Divider(), _MoneyRow('Total',s.total,bold:true),
-      FilledButton(onPressed: () { final id = s.checkout(); if (id.isNotEmpty) { showDialog(context: context,builder: (_) => AlertDialog(title: const Text('Pedido registrado'),content: Text('Código local: $id\nEste registro não é um código de transportadora nem confirma pagamento.'),actions: [TextButton(onPressed: () { Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const OrdersPage())); },child: const Text('Acompanhar'))])); } }, child: const Text('Finalizar pedido (simulação local)')),
+      FilledButton(onPressed: () { final id = s.checkout(); if (id.isNotEmpty) { showDialog(context: context,builder: (_) => AlertDialog(title: const Text('Pedido registrado'),content: Text('Código local: $id\nEste registro não é um código de transportadora nem confirma pagamento.'),actions: [TextButton(onPressed: () => Navigator.pop(context),child: const Text('Fechar'))])); } }, child: const Text('Finalizar pedido (simulação local)')),
     ]));
   }
 }
