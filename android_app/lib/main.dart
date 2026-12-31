@@ -39,6 +39,26 @@ class StoreController extends ChangeNotifier {
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
     themeName = p.getString('theme') ?? 'Escuro OLED';
+    for (final savedLine in p.getStringList('cart') ?? const <String>[]) {
+      final separator = savedLine.lastIndexOf('|');
+      if (separator <= 0) continue;
+      final savedKey = savedLine.substring(0, separator);
+      final quantity = int.tryParse(savedLine.substring(separator + 1)) ?? 0;
+      if (quantity <= 0) continue;
+      final idSeparator = savedKey.indexOf(':');
+      final productId = idSeparator < 0 ? savedKey : savedKey.substring(0, idSeparator);
+      final selectedVariant = idSeparator < 0 ? '' : savedKey.substring(idSeparator + 1);
+      Product? product;
+      for (final item in products) {
+        if (item.id == productId) {
+          product = item;
+          break;
+        }
+      }
+      if (product != null) {
+        cart[savedKey] = CartLine(product, quantity, variant: selectedVariant);
+      }
+    }
     sound = p.getBool('sound') ?? true;
     haptics = p.getBool('haptics') ?? true;
     volume = p.getDouble('volume') ?? .45;
@@ -327,6 +347,14 @@ class ProductPage extends ConsumerStatefulWidget {
 class _ProductPageState extends ConsumerState<ProductPage> {
   String variant = '';
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.product.variants.isNotEmpty) {
+      variant = widget.product.variants.first.name;
+    }
+  }
+
   Future<void> _chooseVariant(ProductVariant next) async {
     if (variant == next.name) return;
     await showGeneralDialog<void>(
@@ -379,8 +407,12 @@ class _ProductPageState extends ConsumerState<ProductPage> {
           const SizedBox(height: 10),
           Text('R\$ ${p.price.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
           if (p.oldPrice > p.price)
-            Text('R\$ ${p.oldPrice.toStringAsFixed(2).replaceAll('.', ',')}  •  até 10x sem juros',
-              style: const TextStyle(color: Colors.grey, decoration: TextDecoration.lineThrough)),
+            Text(
+              'R\$ ${p.oldPrice.toStringAsFixed(2).replaceAll('.', ',')}',
+              style: const TextStyle(color: Colors.grey, decoration: TextDecoration.lineThrough),
+            ),
+          const SizedBox(height: 4),
+          const Text('Simulação de parcelamento: até 10x sem juros', style: TextStyle(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 16),
           Text(p.description),
           if (p.variants.isNotEmpty) ...[
