@@ -31,10 +31,20 @@ class StoreController extends ChangeNotifier {
   double volume = .45;
   String coupon = '';
   String lastOrder = '';
+  final Set<String> favoriteProductIds = <String>{};
+  String profileName = '';
+  String profileEmail = '';
+  String profilePhone = '';
+  String profileAddress = '';
 
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
     themeName = p.getString('theme') ?? 'Escuro OLED';
+    favoriteProductIds.addAll(p.getStringList('favorite_product_ids') ?? const <String>[]);
+    profileName = p.getString('profile_name') ?? '';
+    profileEmail = p.getString('profile_email') ?? '';
+    profilePhone = p.getString('profile_phone') ?? '';
+    profileAddress = p.getString('profile_address') ?? '';
     for (final savedLine in p.getStringList('cart') ?? const <String>[]) {
       final separator = savedLine.lastIndexOf('|');
       if (separator <= 0) continue;
@@ -67,6 +77,11 @@ class StoreController extends ChangeNotifier {
   Future<void> _save() async {
     final p = await SharedPreferences.getInstance();
     await p.setString('theme', themeName);
+    await p.setStringList('favorite_product_ids', favoriteProductIds.toList()..sort());
+    await p.setString('profile_name', profileName);
+    await p.setString('profile_email', profileEmail);
+    await p.setString('profile_phone', profilePhone);
+    await p.setString('profile_address', profileAddress);
     await p.setBool('sound', sound);
     await p.setBool('haptics', haptics);
     await p.setDouble('volume', volume);
@@ -159,6 +174,34 @@ class StoreController extends ChangeNotifier {
       completedOrders.fold(0, (sum, order) => sum + order.total);
   double get averageTicket =>
       completedOrders.isEmpty ? 0 : localRevenue / completedOrders.length;
+  bool isFavorite(Product product) => favoriteProductIds.contains(product.id);
+
+  Future<void> toggleFavorite(Product product) async {
+    if (!favoriteProductIds.add(product.id)) {
+      favoriteProductIds.remove(product.id);
+    }
+    await _save();
+    notifyListeners();
+  }
+
+  List<Product> get favoriteProducts => products
+      .where((product) => favoriteProductIds.contains(product.id))
+      .toList(growable: false);
+
+  Future<void> updateProfile({
+    required String name,
+    required String email,
+    required String phone,
+    required String address,
+  }) async {
+    profileName = name.trim();
+    profileEmail = email.trim();
+    profilePhone = phone.trim();
+    profileAddress = address.trim();
+    await _save();
+    notifyListeners();
+  }
+
   Future<void> setTheme(String value) async {
     themeName = value; themeMode = value == 'Claro' ? ThemeMode.light : ThemeMode.dark;
     await _save(); notifyListeners();
