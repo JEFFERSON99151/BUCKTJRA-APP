@@ -1,0 +1,360 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/models/product.dart';
+import '../../../core/state/store_controller.dart';
+import '../data/catalog.dart';
+import 'product_color_showcase.dart';
+import 'product_image.dart';
+import '../../cart/presentation/cart_page.dart';
+import '../../account/presentation/account_pages.dart';
+import '../../seller/presentation/seller_page.dart';
+import '../../ai_concierge/presentation/copilot_page.dart';
+import '../../settings/presentation/settings_page.dart';
+
+class StoreShell extends ConsumerStatefulWidget {
+  const StoreShell({super.key});
+  @override ConsumerState<StoreShell> createState() => _StoreShellState();
+}
+class _StoreShellState extends ConsumerState<StoreShell> {
+  int tab = 0;
+  void go(int index) { ref.read(storeProvider).feedback('menu.wav'); setState(() => tab = index); }
+  Widget _menuItem(IconData icon, String label, VoidCallback onTap) => ListTile(
+        leading: Icon(icon),
+        title: Text(label),
+        dense: true,
+        onTap: () {
+          ref.read(storeProvider).feedback('menu.wav');
+          onTap();
+        },
+      );
+
+  @override Widget build(BuildContext context) {
+    final store = ref.watch(storeProvider);
+    final pages = [HomePage(onCategory: (c) => Navigator.push(context, MaterialPageRoute(builder: (_) => CatalogPage(category: c)))), const CatalogPage(), const CartPage(), const AccountPage()];
+        return Scaffold(
+      drawer: Drawer(
+        child: SafeArea(
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF17132B), Color(0xFF493078)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.blur_on, color: Color(0xFFD1C4FF), size: 34),
+                    SizedBox(height: 12),
+                    Text('BUCKTJRA', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 2)),
+                    SizedBox(height: 4),
+                    Text('MEGA MENU ORBITAL', style: TextStyle(color: Colors.white70, fontSize: 11, letterSpacing: 1.5)),
+                  ],
+                ),
+              ),
+              _menuItem(Icons.home_outlined, 'Início', () { Navigator.pop(context); go(0); }),
+              _menuItem(Icons.grid_view_rounded, 'Vitrine de produtos', () { Navigator.pop(context); go(1); }),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text('DEPARTAMENTOS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2, color: Colors.grey)),
+              ),
+              ...['Eletrônicos', 'Casa', 'Moda', 'Esportes', 'Acessórios'].map((category) =>
+                _menuItem(Icons.chevron_right, category, () {
+                  Navigator.pop(context);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => CatalogPage(category: category)));
+                })),
+              const Divider(height: 24),
+              _menuItem(Icons.shopping_bag_outlined, 'Carrinho / Checkout expresso', () { Navigator.pop(context); go(2); }),
+              _menuItem(Icons.store_mall_directory_outlined, 'Seller Hub', () {
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const SellerPage()));
+              }),
+              _menuItem(Icons.auto_awesome, 'BUCKTJRA Copilot', () {
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const CopilotPage()));
+              }),
+              _menuItem(Icons.local_shipping_outlined, 'Meus pedidos', () {
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const OrdersPage()));
+              }),
+              _menuItem(Icons.person_outline, 'Minha conta', () { Navigator.pop(context); go(3); }),
+              _menuItem(Icons.settings_outlined, 'Configurações', () {
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage()));
+              }),
+              const Padding(
+                padding: EdgeInsets.all(18),
+                child: Text('Desenvolvido por Jefferson Rhuan de Andrade', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.grey)),
+              ),
+            ],
+          ),
+        ),
+      ),
+      appBar: AppBar(title: const Text('BUCKTJRA', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2)), actions: [
+        IconButton(tooltip: 'Buscar produtos', onPressed: () { store.feedback(); showSearch(context: context, delegate: ProductSearch()); }, icon: const Icon(Icons.search)),
+        IconButton(tooltip: 'Configurações', onPressed: () { store.feedback(); Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())); }, icon: const Icon(Icons.settings_outlined)),
+      ]),
+      body: IndexedStack(index: tab, children: pages),
+      bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: go, destinations: const [
+        NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Início'),
+        NavigationDestination(icon: Icon(Icons.grid_view), label: 'Categorias'),
+        NavigationDestination(icon: Icon(Icons.shopping_bag_outlined), label: 'Carrinho'),
+        NavigationDestination(icon: Icon(Icons.person_outline), label: 'Conta'),
+      ]),
+    );
+  }
+}
+
+class HomePage extends ConsumerWidget {
+  const HomePage({super.key, required this.onCategory});
+  final ValueChanged<String> onCategory;
+  @override Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(storeProvider);
+    final cats = ['Eletrônicos','Casa','Moda','Esportes','Acessórios'];
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      SizedBox(height: 220, child: PageView(children: [
+        _HeroCard(title: 'Descubra sua próxima escolha', subtitle: 'Tecnologia, moda e estilo em um só lugar.', tag: 'BUCKTJRA • NOVA TEMPORADA', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()))),
+        _HeroCard(title: 'Ofertas para sua rotina', subtitle: 'Explore produtos selecionados.', tag: 'OFERTAS EM DESTAQUE', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()))),
+        _HeroCard(title: 'Seu próximo favorito', subtitle: 'Encontre algo que combina com você.', tag: 'EXPLORE A LOJA', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()))),
+      ])),
+      const SizedBox(height: 24),
+      const _SectionTitle('Departamentos'),
+      Wrap(spacing: 8, runSpacing: 8, children: cats.map((c) => ActionChip(label: Text(c), onPressed: () { store.feedback(); onCategory(c); })).toList()),
+      const SizedBox(height: 24),
+      _SectionTitle('Destaques', action: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage())), child: const Text('Ver todos'))),
+      ProductGrid(items: products.take(6).toList()),
+      const SizedBox(height: 18),
+      Card(child: ListTile(leading: const Icon(Icons.auto_awesome), title: const Text('BUCKTJRA Copilot'), subtitle: const Text('Tire dúvidas e encontre produtos.'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CopilotPage())))),
+      Card(child: ListTile(leading: const Icon(Icons.local_shipping_outlined), title: const Text('Acompanhe pedidos'), subtitle: const Text('Consulte os pedidos gerados neste aparelho.'), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OrdersPage())))),
+      const SizedBox(height: 24),
+      const Center(child: Text('Desenvolvido por Jefferson Rhuan de Andrade', style: TextStyle(fontSize: 11, color: Colors.white54))),
+    ]);
+  }
+}
+
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({required this.title, required this.subtitle, required this.tag, required this.onTap});
+  final String title, subtitle, tag; final VoidCallback onTap;
+  @override Widget build(BuildContext context) => Card(clipBehavior: Clip.antiAlias, child: InkWell(onTap: onTap, child: Container(decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF17132B),Color(0xFF35205F),Color(0xFF101B36)], begin: Alignment.topLeft, end: Alignment.bottomRight)), padding: const EdgeInsets.all(22), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+    Text(tag, style: const TextStyle(color: Color(0xFFD1C4FF), letterSpacing: 1.4, fontWeight: FontWeight.bold)),
+    const SizedBox(height: 12), Text(title, style: const TextStyle(fontSize: 27, height: 1.1, fontWeight: FontWeight.w900, color: Colors.white)),
+    const SizedBox(height: 8), Text(subtitle, style: const TextStyle(color: Colors.white70)), const SizedBox(height: 8), const Align(alignment: Alignment.centerRight, child: Icon(Icons.arrow_forward, color: Colors.white)),
+  ]))));
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text, {this.action}); final String text; final Widget? action;
+  @override Widget build(BuildContext context) => Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(text, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)), if (action != null) action!]);
+}
+
+class ProductGrid extends ConsumerWidget {
+  const ProductGrid({super.key, required this.items}); final List<Product> items;
+  @override Widget build(BuildContext context, WidgetRef ref) => GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: items.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .72, crossAxisSpacing: 12, mainAxisSpacing: 12), itemBuilder: (context, i) {
+    final p = items[i]; return Card(clipBehavior: Clip.antiAlias, child: InkWell(onTap: () { ref.read(storeProvider).feedback(); Navigator.push(context, MaterialPageRoute(builder: (_) => ProductPage(product: p))); }, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: ProductImage(product: p, showDiscount: true)),
+      Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+      Text('★ ${p.rating.toStringAsFixed(1)}  •  ${p.category}', style: Theme.of(context).textTheme.bodySmall),
+      const SizedBox(height: 4), Text('R\$ ${p.price.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+      Text('R\$ ${p.oldPrice.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 11, decoration: TextDecoration.lineThrough, color: Colors.grey)),
+    ]))));
+  });
+}
+
+class CatalogPage extends ConsumerStatefulWidget {
+  const CatalogPage({super.key, this.category}); final String? category;
+  @override ConsumerState<CatalogPage> createState() => _CatalogPageState();
+}
+class _CatalogPageState extends ConsumerState<CatalogPage> {
+  String category = 'Todos', query = '';
+  @override void initState() { super.initState(); category = widget.category ?? 'Todos'; }
+  @override Widget build(BuildContext context) {
+    final items = [...products, ...ref.watch(storeProvider).sellerProducts].where((p) => (category == 'Todos' || p.category == category) && ('${p.name} ${p.category} ${p.description}'.toLowerCase().contains(query.toLowerCase()))).toList();
+    return Scaffold(appBar: AppBar(title: const Text('Catálogo')), body: Column(children: [
+      Padding(padding: const EdgeInsets.all(12), child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Buscar no catálogo', border: OutlineInputBorder()), onChanged: (v) => setState(() => query = v))),
+      SizedBox(
+        height: 48,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: ['Todos', 'Eletrônicos', 'Casa', 'Moda', 'Esportes', 'Acessórios']
+              .map((c) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: ChoiceChip(
+                      label: Text(c),
+                      selected: category == c,
+                      onSelected: (_) => setState(() => category = c),
+                    ),
+                  ))
+              .toList(),
+        ),
+      ),
+      Expanded(child: items.isEmpty ? const Center(child: Text('Nenhum produto encontrado.')) : GridView.builder(padding: const EdgeInsets.all(12), itemCount: items.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .72, crossAxisSpacing: 12, mainAxisSpacing: 12), itemBuilder: (_, i) => ProductGrid(items: [items[i]]))),
+    ]));
+  }
+}
+
+class ProductPage extends ConsumerStatefulWidget {
+  const ProductPage({super.key, required this.product}); final Product product;
+  @override ConsumerState<ProductPage> createState() => _ProductPageState();
+}
+class _ProductPageState extends ConsumerState<ProductPage> {
+  String variant = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.product.variants.isNotEmpty) {
+      variant = widget.product.variants.first.name;
+    }
+  }
+
+  Future<void> _chooseVariant(ProductVariant next) async {
+    if (variant == next.name) return;
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierLabel: 'Showcase de cor',
+      barrierColor: Colors.black,
+      transitionDuration: const Duration(milliseconds: 280),
+      pageBuilder: (context, animation, secondaryAnimation) {
+        return ProductColorShowcase(product: widget.product, variant: next);
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        return FadeTransition(opacity: animation, child: child);
+      },
+    );
+    if (!mounted) return;
+    setState(() => variant = next.name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.product;
+    final store = ref.watch(storeProvider);
+    final selectedVariant = p.variantNamed(variant);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Detalhes do produto')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          SizedBox(
+            height: 270,
+            child: ProductImage(
+              product: p,
+              tint: selectedVariant?.color,
+              showDiscount: true,
+              borderRadius: 24,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(p.name, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const Icon(Icons.star_rounded, color: Color(0xFFFFC857), size: 19),
+              Text(' ${p.rating.toStringAsFixed(1)}'),
+              if (p.reviewCount > 0) Text('  •  ${p.reviewCount} avaliações', style: Theme.of(context).textTheme.bodySmall),
+              Text('  •  ${p.category}', style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text('R\$ ${p.price.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+          if (p.oldPrice > p.price)
+            Text(
+              'R\$ ${p.oldPrice.toStringAsFixed(2).replaceAll('.', ',')}',
+              style: const TextStyle(color: Colors.grey, decoration: TextDecoration.lineThrough),
+            ),
+          const SizedBox(height: 4),
+          const Text('Simulação de parcelamento: até 10x sem juros', style: TextStyle(fontSize: 12, color: Colors.grey)),
+          const SizedBox(height: 16),
+          Text(p.description),
+          if (p.variants.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            const Text('Escolha a cor', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            Row(
+              children: p.variants.map((v) {
+                final selected = variant == v.name;
+                return Expanded(
+                  child: Tooltip(
+                    message: v.name,
+                    child: GestureDetector(
+                      onTap: () => _chooseVariant(v),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: v.color,
+                            border: Border.all(
+                              color: selected ? const Color(0xFFD6AD55) : Theme.of(context).dividerColor,
+                              width: selected ? 3 : 1,
+                            ),
+                            boxShadow: selected ? const [
+                              BoxShadow(color: Color(0x55D6AD55), blurRadius: 10, spreadRadius: 1),
+                            ] : null,
+                          ),
+                          child: selected ? const Icon(Icons.check, size: 18, color: Colors.white) : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 8),
+            Text(selectedVariant?.name ?? 'Selecione uma das cinco cores', style: Theme.of(context).textTheme.bodySmall),
+          ],
+          const SizedBox(height: 22),
+          const Text('Especificações técnicas', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          ...p.specifications.map((item) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.check, size: 17, color: Color(0xFFD6AD55)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(item)),
+            ]),
+          )),
+          const SizedBox(height: 22),
+          const Text('Frete estimado', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text('Frete calculado no checkout: grátis a partir de R\$ 199,00; caso contrário, R\$ 19,90.'),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: () {
+              store.add(p, variant);
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Adicionado ao carrinho')));
+            },
+            icon: const Icon(Icons.add_shopping_cart),
+            label: const Text('Adicionar ao Carrinho'),
+          ),
+          OutlinedButton(
+            onPressed: () {
+              store.add(p, variant);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const CartPage()));
+            },
+            child: const Text('Comprar Agora'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ProductSearch extends SearchDelegate<Product?> {
+  @override String get searchFieldLabel=>'Buscar produtos';
+  @override List<Widget>? buildActions(BuildContext context)=>[IconButton(onPressed:()=>query='',icon:const Icon(Icons.clear))];
+  @override Widget? buildLeading(BuildContext context)=>IconButton(onPressed:()=>close(context,null),icon:const Icon(Icons.arrow_back));
+  List<Product> get results=>products.where((p)=>('${p.name} ${p.category} ${p.description}').toLowerCase().contains(query.toLowerCase())).toList();
+  @override Widget buildResults(BuildContext context)=>_results(context);
+  @override Widget buildSuggestions(BuildContext context)=>_results(context);
+  Widget _results(BuildContext context)=>ListView(children:results.map((p)=>ListTile(leading:Icon(p.icon),title:Text(p.name),subtitle:Text('R\$ ${p.price.toStringAsFixed(2)}'),onTap:()=>close(context,p))).toList());
+}
