@@ -141,6 +141,8 @@ class StoreController extends ChangeNotifier {
     String complement = '',
     String reference = '',
     String deliveryNote = '',
+    double? latitude,
+    double? longitude,
   }) async {
     if (cart.isEmpty || address.trim().isEmpty) return null;
     final id = 'BJR-${DateTime.now().millisecondsSinceEpoch}';
@@ -165,6 +167,8 @@ class StoreController extends ChangeNotifier {
       complement: complement.trim(),
       reference: reference.trim(),
       deliveryNote: deliveryNote.trim(),
+      latitude: latitude,
+      longitude: longitude,
       items: lines,
       subtotal: subtotal,
       shipping: shipping,
