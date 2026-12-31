@@ -332,11 +332,18 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             mapController:_map,
             options:MapOptions(initialCenter:_center,initialZoom:12,onTap:(tap,point)=>_movePin(point)),
             children:[
-              TileLayer(
-                urlTemplate:'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-                subdomains:const['a','b','c','d'],
-                userAgentPackageName:'com.bucktjra.bucktjra_app',
-                maxZoom:19,
+              ColorFiltered(
+                colorFilter: const ColorFilter.matrix(<double>[
+                  -1, 0, 0, 0, 255,
+                  0, -1, 0, 0, 255,
+                  0, 0, -1, 0, 255,
+                  0, 0, 0, 1, 0,
+                ]),
+                child: TileLayer(
+                  urlTemplate:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName:'com.bucktjra.app',
+                  maxZoom:19,
+                ),
               ),
               if(_point!=null)MarkerLayer(markers:[
                 Marker(
@@ -359,7 +366,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               Positioned(left:8,bottom:7,child:Container(
                 padding:const EdgeInsets.symmetric(horizontal:7,vertical:4),
                 decoration:BoxDecoration(color:Colors.black.withValues(alpha:.72),borderRadius:BorderRadius.circular(7)),
-                child:const Text('© OpenStreetMap · © CARTO',style:TextStyle(fontSize:9,color:Colors.white70)),
+                child:const Text('© OpenStreetMap contributors',style:TextStyle(fontSize:9,color:Colors.white70)),
               )),
             ],
           ),
