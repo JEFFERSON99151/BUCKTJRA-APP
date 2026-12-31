@@ -4,40 +4,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/models/product.dart';
+import 'features/storefront/data/catalog.dart';
+import 'features/storefront/presentation/product_color_showcase.dart';
+import 'features/storefront/presentation/product_image.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ProviderScope(child: BucktjraApp()));
 }
 
 final storeProvider = ChangeNotifierProvider<StoreController>((ref) => StoreController());
-
-class Product {
-  const Product(this.id, this.name, this.category, this.price, this.oldPrice, this.rating, this.description, this.icon, {this.variants = const []});
-  final String id, name, category, description;
-  final double price, oldPrice, rating;
-  final IconData icon;
-  final List<String> variants;
-}
-
-const products = <Product>[
-  Product('e01','Fone Bluetooth Wave','Eletrônicos',129.90,179.90,4.7,'Fone sem fio com estojo de recarga, conexão Bluetooth e controles integrados.',Icons.headphones,variants:['Preto','Branco']),
-  Product('e02','Smartwatch Active','Eletrônicos',219.90,279.90,4.6,'Relógio inteligente com notificações, monitoramento de atividades e resistência a respingos.',Icons.watch,variants:['Preto','Grafite']),
-  Product('e03','Caixa de Som Pulse','Eletrônicos',159.90,199.90,4.5,'Caixa portátil com conexão sem fio e bateria recarregável.',Icons.speaker,variants:['Preto','Azul']),
-  Product('e04','Carregador USB-C 30W','Eletrônicos',79.90,99.90,4.8,'Carregador compacto USB-C. Cabo vendido separadamente.',Icons.power,variants:['Branco']),
-  Product('e05','Suporte Ajustável para Celular','Eletrônicos',39.90,54.90,4.4,'Suporte de mesa dobrável com ângulo ajustável.',Icons.phone_android),
-  Product('c01','Luminária Minimalista','Casa',89.90,119.90,4.8,'Luminária decorativa para mesa, com design minimalista.',Icons.light),
-  Product('c02','Garrafa Térmica 750ml','Casa',69.90,89.90,4.6,'Garrafa reutilizável para bebidas quentes ou frias.',Icons.local_drink,variants:['Preta','Prata','Verde']),
-  Product('c03','Organizador Modular','Casa',49.90,64.90,4.3,'Organizador multiuso para manter pequenos objetos em ordem.',Icons.inventory_2),
-  Product('m01','Camiseta Essential','Moda',59.90,79.90,4.5,'Camiseta casual de uso diário. Consulte a tabela de medidas.',Icons.checkroom,variants:['P','M','G','GG']),
-  Product('m02','Moletom Urban','Moda',149.90,189.90,4.7,'Moletom confortável para dias mais frios.',Icons.dry_cleaning,variants:['P','M','G','GG']),
-  Product('m03','Boné Street','Moda',44.90,59.90,4.4,'Boné casual com ajuste traseiro.',Icons.hiking,variants:['Preto','Bege']),
-  Product('s01','Mochila Trail 22L','Esportes',179.90,229.90,4.6,'Mochila versátil para rotina e passeios.',Icons.backpack),
-  Product('s02','Garrafa Esportiva','Esportes',34.90,44.90,4.5,'Garrafa leve para hidratação durante atividades.',Icons.sports_handball),
-  Product('s03','Tapete de Exercícios','Esportes',99.90,129.90,4.7,'Tapete de apoio para exercícios em casa.',Icons.fitness_center),
-  Product('a01','Carteira Slim','Acessórios',49.90,69.90,4.5,'Carteira compacta com compartimentos essenciais.',Icons.account_balance_wallet),
-  Product('a02','Óculos Urban','Acessórios',89.90,119.90,4.2,'Acessório de estilo. Verifique as informações de proteção na embalagem.',Icons.visibility),
-  Product('a03','Bolsa Crossbody','Acessórios',109.90,139.90,4.6,'Bolsa compacta transversal para itens essenciais.',Icons.shopping_bag),
-];
 
 class CartLine {
   CartLine(this.product, this.quantity, {this.variant = ''});
@@ -83,8 +60,19 @@ class StoreController extends ChangeNotifier {
   }
   void add(Product product, [String variant = '']) {
     final key = '${product.id}:$variant';
-    if (cart.containsKey(key)) { cart[key]!.quantity++; } else { cart[key] = CartLine(product, 1, variant: variant); }
-    feedback('cart_add.wav'); notifyListeners(); _persistCart();
+    if (cart.containsKey(key)) {
+      cart[key]!.quantity++;
+    } else {
+      cart[key] = CartLine(product, 1, variant: variant);
+    }
+    if (haptics) HapticFeedback.mediumImpact();
+    if (sound) {
+      _audio.setVolume(volume).then((_) {
+        return _audio.play(AssetSource('sounds/cart_add_chime.wav'));
+      }).catchError((_) {});
+    }
+    notifyListeners();
+    _persistCart();
   }
   void change(String key, int delta) {
     final line = cart[key];
@@ -291,7 +279,7 @@ class ProductGrid extends ConsumerWidget {
   const ProductGrid({super.key, required this.items}); final List<Product> items;
   @override Widget build(BuildContext context, WidgetRef ref) => GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: items.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .72, crossAxisSpacing: 12, mainAxisSpacing: 12), itemBuilder: (context, i) {
     final p = items[i]; return Card(clipBehavior: Clip.antiAlias, child: InkWell(onTap: () { ref.read(storeProvider).feedback(); Navigator.push(context, MaterialPageRoute(builder: (_) => ProductPage(product: p))); }, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(child: Center(child: Icon(p.icon, size: 66, color: Theme.of(context).colorScheme.primary))),
+      Expanded(child: ProductImage(product: p, showDiscount: true)),
       Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
       Text('★ ${p.rating.toStringAsFixed(1)}  •  ${p.category}', style: Theme.of(context).textTheme.bodySmall),
       const SizedBox(height: 4), Text('R\$ ${p.price.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
@@ -338,19 +326,136 @@ class ProductPage extends ConsumerStatefulWidget {
 }
 class _ProductPageState extends ConsumerState<ProductPage> {
   String variant = '';
-  @override Widget build(BuildContext context) {
-    final p = widget.product; final store = ref.watch(storeProvider);
-    return Scaffold(appBar: AppBar(title: const Text('Detalhes do produto')), body: ListView(padding: const EdgeInsets.all(20), children: [
-      Container(height: 220, decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(22)), child: Icon(p.icon, size: 100, color: Theme.of(context).colorScheme.primary)),
-      const SizedBox(height: 20), Text(p.name, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-      Text('★ ${p.rating.toStringAsFixed(1)}  •  ${p.category}'), const SizedBox(height: 8),
-      Text('R\$ ${p.price.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 16), Text(p.description),
-      if (p.variants.isNotEmpty) ...[const SizedBox(height: 18), const Text('Escolha uma variante', style: TextStyle(fontWeight: FontWeight.bold)), Wrap(spacing: 8, children: p.variants.map((v) => ChoiceChip(label: Text(v), selected: variant == v, onSelected: (_) => setState(() => variant = v))).toList())],
-      const SizedBox(height: 22), const Text('Frete estimado', style: TextStyle(fontWeight: FontWeight.bold)), const Text('Frete calculado no checkout: grátis a partir de R\$ 199,00; caso contrário, R\$ 19,90.'),
-      const SizedBox(height: 24), FilledButton.icon(onPressed: () { store.add(p, variant); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Adicionado ao carrinho'))); }, icon: const Icon(Icons.add_shopping_cart), label: const Text('Adicionar ao Carrinho')),
-      OutlinedButton(onPressed: () { store.add(p, variant); Navigator.push(context, MaterialPageRoute(builder: (_) => const CartPage())); }, child: const Text('Comprar Agora')),
-    ]));
+
+  Future<void> _chooseVariant(ProductVariant next) async {
+    if (variant == next.name) return;
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierLabel: 'Showcase de cor',
+      barrierColor: Colors.black,
+      transitionDuration: const Duration(milliseconds: 280),
+      pageBuilder: (context, animation, secondaryAnimation) {
+        return ProductColorShowcase(product: widget.product, variant: next);
+      },
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        return FadeTransition(opacity: animation, child: child);
+      },
+    );
+    if (!mounted) return;
+    setState(() => variant = next.name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.product;
+    final store = ref.watch(storeProvider);
+    final selectedVariant = p.variantNamed(variant);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Detalhes do produto')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          SizedBox(
+            height: 270,
+            child: ProductImage(
+              product: p,
+              tint: selectedVariant?.color,
+              showDiscount: true,
+              borderRadius: 24,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Text(p.name, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const Icon(Icons.star_rounded, color: Color(0xFFFFC857), size: 19),
+              Text(' ${p.rating.toStringAsFixed(1)}'),
+              if (p.reviewCount > 0) Text('  •  ${p.reviewCount} avaliações', style: Theme.of(context).textTheme.bodySmall),
+              Text('  •  ${p.category}', style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text('R\$ ${p.price.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+          if (p.oldPrice > p.price)
+            Text('R\$ ${p.oldPrice.toStringAsFixed(2).replaceAll('.', ',')}  •  até 10x sem juros',
+              style: const TextStyle(color: Colors.grey, decoration: TextDecoration.lineThrough)),
+          const SizedBox(height: 16),
+          Text(p.description),
+          if (p.variants.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            const Text('Escolha a cor', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            Row(
+              children: p.variants.map((v) {
+                final selected = variant == v.name;
+                return Expanded(
+                  child: Tooltip(
+                    message: v.name,
+                    child: GestureDetector(
+                      onTap: () => _chooseVariant(v),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: v.color,
+                            border: Border.all(
+                              color: selected ? const Color(0xFFD6AD55) : Theme.of(context).dividerColor,
+                              width: selected ? 3 : 1,
+                            ),
+                            boxShadow: selected ? const [
+                              BoxShadow(color: Color(0x55D6AD55), blurRadius: 10, spreadRadius: 1),
+                            ] : null,
+                          ),
+                          child: selected ? const Icon(Icons.check, size: 18, color: Colors.white) : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 8),
+            Text(selectedVariant?.name ?? 'Selecione uma das cinco cores', style: Theme.of(context).textTheme.bodySmall),
+          ],
+          const SizedBox(height: 22),
+          const Text('Especificações técnicas', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          ...p.specifications.map((item) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.check, size: 17, color: Color(0xFFD6AD55)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(item)),
+            ]),
+          )),
+          const SizedBox(height: 22),
+          const Text('Frete estimado', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text('Frete calculado no checkout: grátis a partir de R\$ 199,00; caso contrário, R\$ 19,90.'),
+          const SizedBox(height: 24),
+          FilledButton.icon(
+            onPressed: () {
+              store.add(p, variant);
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Adicionado ao carrinho')));
+            },
+            icon: const Icon(Icons.add_shopping_cart),
+            label: const Text('Adicionar ao Carrinho'),
+          ),
+          OutlinedButton(
+            onPressed: () {
+              store.add(p, variant);
+              Navigator.push(context, MaterialPageRoute(builder: (_) => const CartPage()));
+            },
+            child: const Text('Comprar Agora'),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -359,7 +464,25 @@ class CartPage extends ConsumerWidget {
   @override Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(storeProvider);
     return Scaffold(appBar: AppBar(title: const Text('Carrinho')), body: s.cart.isEmpty ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.shopping_cart_outlined,size:60), const Text('Seu carrinho está vazio.'), FilledButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage())), child: const Text('Explorar catálogo'))])) : ListView(padding: const EdgeInsets.all(16), children: [
-      ...s.cart.entries.map((e) => Card(child: ListTile(leading: Icon(e.value.product.icon), title: Text(e.value.product.name), subtitle: Text('R\$ ${e.value.product.price.toStringAsFixed(2)} • ${e.value.variant}'), trailing: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [IconButton(onPressed: () => s.change(e.key,-1), icon: const Icon(Icons.remove_circle_outline)), Text('${e.value.quantity}'), IconButton(onPressed: () => s.change(e.key,1), icon: const Icon(Icons.add_circle_outline))])))),
+      ...s.cart.entries.map((e) => Card(child: ListTile(
+        leading: SizedBox(
+          width: 58,
+          height: 58,
+          child: ProductImage(
+            product: e.value.product,
+            tint: e.value.product.variantNamed(e.value.variant)?.color,
+            showDiscount: false,
+            borderRadius: 10,
+          ),
+        ),
+        title: Text(e.value.product.name),
+        subtitle: Text('R\$ ${e.value.product.price.toStringAsFixed(2)} • ${e.value.variant.isEmpty ? 'Padrão' : e.value.variant}'),
+        trailing: Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+          IconButton(onPressed: () => s.change(e.key,-1), icon: const Icon(Icons.remove_circle_outline)),
+          Text('${e.value.quantity}'),
+          IconButton(onPressed: () => s.change(e.key,1), icon: const Icon(Icons.add_circle_outline)),
+        ]),
+      ))),
       const SizedBox(height: 16), _MoneyRow('Subtotal',s.subtotal), _MoneyRow('Frete',s.shipping), _MoneyRow('Desconto',s.discount),
       Text('Cupom',style: Theme.of(context).textTheme.titleMedium), Row(children: [Expanded(child: TextField(decoration: const InputDecoration(hintText: 'BUCKT10 ou JRAVIP'), onChanged: (v) => s.coupon = v.toUpperCase())), TextButton(onPressed: () { final ok = s.applyCoupon(s.coupon); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? 'Cupom aplicado' : 'Cupom inválido ou não elegível'))); }, child: const Text('Aplicar'))]),
       const Divider(), _MoneyRow('Total',s.total,bold:true),
