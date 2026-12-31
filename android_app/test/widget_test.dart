@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bucktjra_app/main.dart';
+import 'package:bucktjra_app/features/storefront/presentation/storefront_pages.dart';
 
 void main() {
   testWidgets('renders BUCKTJRA storefront and author credit', (tester) async {
