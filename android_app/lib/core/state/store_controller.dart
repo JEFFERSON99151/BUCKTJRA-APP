@@ -149,7 +149,11 @@ class StoreController extends ChangeNotifier {
       shipping: shipping,
       discount: discount,
       total: total,
-      status: paymentMethod == 'PIX' ? 'Aguardando pagamento PIX' : 'Pedido local registrado',
+      status: paymentMethod == 'PIX'
+          ? 'Aguardando pagamento PIX (demonstração)'
+          : paymentMethod == 'Boleto'
+              ? 'Aguardando pagamento Boleto (demonstração)'
+              : 'Pedido local registrado',
       pixPayload: paymentMethod == 'PIX' ? LocalOrdersService.buildPixPayload(
         amount: total,
         txid: id.replaceAll('-', ''),
