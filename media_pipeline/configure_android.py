@@ -10,12 +10,17 @@ if not manifest.is_file() or not gradle.is_file():
     raise SystemExit("Flutter Android scaffold is incomplete; expected manifest and build.gradle.kts")
 
 xml = manifest.read_text(encoding="utf-8")
-if "android.permission.INTERNET" not in xml:
-    xml = xml.replace(
-        "<application",
-        '    <uses-permission android:name="android.permission.INTERNET" />\n\n    <application',
-        1,
-    )
+for permission in (
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.ACCESS_COARSE_LOCATION",
+):
+    if permission not in xml:
+        xml = xml.replace(
+            "<application",
+            f'    <uses-permission android:name="{permission}" />\\n\\n    <application',
+            1,
+        )
 xml = re.sub(
     r'(<application\b[^>]*?)\s+android:largeHeap="[^"]*"',
     r'\1',
