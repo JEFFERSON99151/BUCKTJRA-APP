@@ -26,7 +26,7 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
   late final AnimationController _transitionController;
   late final AnimationController _motionController;
   ui.FragmentShader? _productShader;
-  ui.ImageInfo? _productImageInfo;
+  ImageInfo? _productImageInfo;
   ImageStream? _imageStream;
   ImageStreamListener? _imageListener;
   double _dragRotation = 0;
@@ -126,33 +126,6 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
       default:
         return color.a;
     }
-  }
-
-  void _configureShader(
-    ui.FragmentShader shader,
-    ui.Image image,
-    Size size,
-    Color previousColor,
-    Color nextColor,
-    double progress,
-    double time,
-    double tilt,
-  ) {
-    shader
-      ..setFloat(0, size.width)
-      ..setFloat(1, size.height)
-      ..setFloat(2, time)
-      ..setFloat(3, progress)
-      ..setFloat(4, _channel(previousColor, 0))
-      ..setFloat(5, _channel(previousColor, 1))
-      ..setFloat(6, _channel(previousColor, 2))
-      ..setFloat(7, _channel(previousColor, 3))
-      ..setFloat(8, _channel(nextColor, 0))
-      ..setFloat(9, _channel(nextColor, 1))
-      ..setFloat(10, _channel(nextColor, 2))
-      ..setFloat(11, _channel(nextColor, 3))
-      ..setFloat(12, tilt)
-      ..setImageSampler(0, image);
   }
 
   Widget _metallicProduct({
