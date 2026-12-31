@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/state/store_controller.dart';
-import '../../../services/local_orders_service.dart';
 import '../../storefront/presentation/product_image.dart';
 
 class CartPage extends ConsumerWidget {
