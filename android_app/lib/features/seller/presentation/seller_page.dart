@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/models/product.dart';
 import '../../../core/state/store_controller.dart';
 
 class SellerPage extends ConsumerStatefulWidget { const SellerPage({super.key}); @override ConsumerState<SellerPage> createState()=>_SellerPageState(); }
