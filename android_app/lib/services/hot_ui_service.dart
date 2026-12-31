@@ -79,7 +79,7 @@ class HotUiService extends ChangeNotifier {
       final response = await http.get(Uri.parse(configUrl),
         headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 12));
       if (response.statusCode != 200) {
-        throw http.ClientException('HTTP \${response.statusCode}');
+        throw http.ClientException('HTTP ${response.statusCode}');
       }
       final decoded = jsonDecode(response.body);
       if (decoded is! Map<String, dynamic>) {

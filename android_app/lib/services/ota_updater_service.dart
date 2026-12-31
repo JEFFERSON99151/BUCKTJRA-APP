@@ -34,7 +34,7 @@ class OtaUpdaterService extends ChangeNotifier {
         headers: {'Accept': 'application/vnd.github+json'})
         .timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) {
-        throw HttpException('GitHub respondeu HTTP \${response.statusCode}.');
+        throw HttpException('GitHub respondeu HTTP ${response.statusCode}.');
       }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final assets = data['assets'] as List<dynamic>? ?? const [];
@@ -53,7 +53,7 @@ class OtaUpdaterService extends ChangeNotifier {
         apkUrl: apk['browser_download_url'] as String,
         publishedAt: DateTime.tryParse(data['published_at'] as String? ?? ''),
       );
-      status = 'Release \${latestRelease!.tagName} disponível';
+      status = 'Release ${latestRelease!.tagName} disponível';
       return latestRelease;
     } catch (exception) {
       error = exception.toString();
@@ -76,14 +76,14 @@ class OtaUpdaterService extends ChangeNotifier {
     try {
       final directory = await getExternalStorageDirectory() ??
           await getApplicationDocumentsDirectory();
-      final file = File('\${directory.path}/bucktjra-\${release.tagName}.apk');
+      final file = File('${directory.path}/bucktjra-${release.tagName}.apk');
       final client = http.Client();
       try {
         final response = await client.send(
           http.Request('GET', Uri.parse(release.apkUrl)),
         );
         if (response.statusCode != 200) {
-          throw HttpException('Download respondeu HTTP \${response.statusCode}.');
+          throw HttpException('Download respondeu HTTP ${response.statusCode}.');
         }
         final total = response.contentLength ?? 0;
         var received = 0;
@@ -93,8 +93,8 @@ class OtaUpdaterService extends ChangeNotifier {
           received += chunk.length;
           if (total > 0) progress = received / total;
           status = total > 0
-              ? 'Baixando \${(progress * 100).toStringAsFixed(0)}%'
-              : 'Baixando \${(received / 1048576).toStringAsFixed(1)} MB';
+              ? 'Baixando ${(progress * 100).toStringAsFixed(0)}%'
+              : 'Baixando ${(received / 1048576).toStringAsFixed(1)} MB';
           notifyListeners();
         }
         await sink.flush();
@@ -110,7 +110,7 @@ class OtaUpdaterService extends ChangeNotifier {
       final result = await OpenFilex.open(file.path,
         type: 'application/vnd.android.package-archive');
       if (result.type != ResultType.done) {
-        throw FileSystemException('Falha ao abrir instalador: \${result.message}');
+        throw FileSystemException('Falha ao abrir instalador: ${result.message}');
       }
       status = 'Instalador aberto. Confirme no Android.';
       return file.path;

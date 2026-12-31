@@ -35,7 +35,7 @@ class TermuxBridgeService {
     ).timeout(const Duration(seconds: 45));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw http.ClientException(
-        'Ponte respondeu HTTP \${response.statusCode}: \${response.body}',
+        'Ponte respondeu HTTP ${response.statusCode}: ${response.body}',
       );
     }
     return response.body;

@@ -41,7 +41,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
   void _log(String message) {
     if (!mounted) return;
     setState(() {
-      _terminal.add('[\${DateTime.now().toLocal().toIso8601String().substring(11, 19)}] $message');
+      _terminal.add('[${DateTime.now().toLocal().toIso8601String().substring(11, 19)}] $message');
       if (_terminal.length > 100) _terminal.removeAt(0);
     });
   }
@@ -69,7 +69,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
         headers: {'Accept': 'application/vnd.github+json'})
         .timeout(const Duration(seconds: 15));
       if (response.statusCode != 200) {
-        throw http.ClientException('HTTP \${response.statusCode}');
+        throw http.ClientException('HTTP ${response.statusCode}');
       }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       _runs = (data['workflow_runs'] as List<dynamic>? ?? const [])
@@ -104,7 +104,20 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
     }
     setState(() => _sending = true);
     try {
-      final firstLine = prompt.split('\n').first;
+      final labelResponse = await http.post(
+        Uri.parse('https://api.github.com/repos/JEFFERSON99151/BUCKTJRA-APP/labels'),
+        headers: {
+          'Accept': 'application/vnd.github+json',
+          'Authorization': 'Bearer $token',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'name': 'ai-task', 'color': '00F5D4', 'description': 'Ordem enviada pelo BUCKTJRA Overlord'}),
+      ).timeout(const Duration(seconds: 15));
+      if (labelResponse.statusCode != 201 && labelResponse.statusCode != 422) {
+        throw http.ClientException('Não foi possível validar a label ai-task: HTTP ${labelResponse.statusCode}');
+      }
+      final firstLine = prompt.split('\\n').first;
       final response = await http.post(
         Uri.parse('https://api.github.com/repos/JEFFERSON99151/BUCKTJRA-APP/issues'),
         headers: {
@@ -114,16 +127,16 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
           'Content-Type': 'application/json',
         },
         body: jsonEncode({
-          'title': firstLine.length > 120 ? '\${firstLine.substring(0, 117)}...' : firstLine,
+          'title': firstLine.length > 120 ? '${firstLine.substring(0, 117)}...' : firstLine,
           'body': '## Ordem enviada pelo BUCKTJRA Overlord\n\n$prompt',
           'labels': ['ai-task'],
         }),
       ).timeout(const Duration(seconds: 20));
       if (response.statusCode != 201) {
-        throw http.ClientException('GitHub HTTP \${response.statusCode}: \${response.body}');
+        throw http.ClientException('GitHub HTTP ${response.statusCode}: ${response.body}');
       }
       final data = jsonDecode(response.body) as Map<String, dynamic>;
-      _log('ISSUE #\${data['number']} criada: \${data['html_url']}');
+      _log('ISSUE #${data['number']} criada: ${data['html_url']}');
       _prompt.clear();
     } catch (error) {
       _log('Falha ao criar Issue: $error');
@@ -235,7 +248,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
         title: Text(run['name'] as String? ?? 'Workflow',
           style: const TextStyle(color: Colors.white)),
         subtitle: Text(
-          '\${run['display_title'] ?? run['head_branch'] ?? 'Build'}\n\${run['created_at'] ?? ''}',
+          '${run['display_title'] ?? run['head_branch'] ?? 'Build'}\n${run['created_at'] ?? ''}',
           style: const TextStyle(color: Colors.white60, fontSize: 11)),
         isThreeLine: true,
         trailing: Text(run['status'] as String? ?? '',
