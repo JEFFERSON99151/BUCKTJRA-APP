@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/state/store_controller.dart';
 import '../../storefront/presentation/product_image.dart';
@@ -49,14 +51,30 @@ class CartPage extends ConsumerWidget {
             builder: (_) => AlertDialog(
               title: const Text('Pedido salvo neste dispositivo'),
               content: SingleChildScrollView(
-                child: SelectableText(
-                  'Pedido: ${order.id}\n'
-                  'Endereço: ${order.address}\n'
-                  'Pagamento: ${order.paymentMethod}\n'
-                  'Total: R\$ ${order.total.toStringAsFixed(2)}\n'
-                  'Status: ${order.status}'
-                  '${order.pixPayload == null ? '' : '\n\nPIX Copia e Cola (demonstração):\n${order.pixPayload}'}'
-                  '\n\nEste checkout é local. A chave PIX de demonstração não recebe pagamentos.',
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SelectableText('Pedido: ${order.id}\\nEndereço: ${order.address}\\nPagamento: ${order.paymentMethod}\\nTotal: R\$ ${order.total.toStringAsFixed(2)}\\nStatus: ${order.status}'),
+                    if (order.pixPayload != null) ...[
+                      const SizedBox(height: 18),
+                      const Text('QR CODE PIX — DEMONSTRAÇÃO', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 10),
+                      Center(child: QrImageView(data: order.pixPayload!, version: QrVersions.auto, size: 190, backgroundColor: Colors.white)),
+                      const SizedBox(height: 8),
+                      SelectableText(order.pixPayload!, textAlign: TextAlign.center),
+                      OutlinedButton.icon(onPressed: () async { await Clipboard.setData(ClipboardData(text: order.pixPayload!)); if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Código Pix de demonstração copiado.'))); }, icon: const Icon(Icons.copy), label: const Text('Copiar código Pix')),
+                    ],
+                    if (order.paymentMethod == 'Boleto') ...[
+                      const SizedBox(height: 18),
+                      const Text('BOLETO — LINHA DIGITÁVEL DE DEMONSTRAÇÃO', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      SelectableText(_demoBoletoLine(order.id)),
+                      OutlinedButton.icon(onPressed: () async { await Clipboard.setData(ClipboardData(text: _demoBoletoLine(order.id))); if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Linha de demonstração copiada.'))); }, icon: const Icon(Icons.copy), label: const Text('Copiar linha digitável')),
+                    ],
+                    const SizedBox(height: 12),
+                    const Text('Checkout demonstrativo: não há cobrança, liquidação ou confirmação bancária. Os códigos exibidos não são válidos para pagamento.', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  ],
                 ),
               ),
               actions: [
@@ -75,6 +93,12 @@ class CartPage extends ConsumerWidget {
     ]));
   }
 }
+String _demoBoletoLine(String orderId) {
+  final digits = orderId.replaceAll(RegExp(r'[^0-9]'), '').padRight(44, '0');
+  final value = digits.substring(0, 44);
+  return '${value.substring(0, 5)}.${value.substring(5, 10)} ${value.substring(10, 15)}.${value.substring(15, 21)} ${value.substring(21, 26)}.${value.substring(26, 32)} ${value.substring(32, 33)} ${value.substring(33, 47).padRight(14, '0')}';
+}
+
 class _MoneyRow extends StatelessWidget { const _MoneyRow(this.label,this.value,{this.bold=false}); final String label; final double value; final bool bold; @override Widget build(BuildContext context)=>Padding(padding: const EdgeInsets.symmetric(vertical:5),child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween,children:[Text(label,style: TextStyle(fontWeight:bold?FontWeight.bold:null)),Text('R\$ ${value.toStringAsFixed(2).replaceAll('.',',')}',style:TextStyle(fontWeight:bold?FontWeight.w900:null))])); }
 
 class _CheckoutChoice {
@@ -121,13 +145,14 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
             decoration: const InputDecoration(labelText: 'Método de pagamento'),
             items: const [
               DropdownMenuItem(value: 'PIX', child: Text('PIX Copia e Cola (demonstração)')),
+              DropdownMenuItem(value: 'Boleto', child: Text('Boleto (demonstração)')),
               DropdownMenuItem(value: 'Cartão', child: Text('Cartão (registro local)')),
             ],
             onChanged: (value) => setState(() => _payment = value ?? 'PIX'),
           ),
           const SizedBox(height: 10),
           const Text(
-            'Nenhuma cobrança é realizada. O pedido e o comprovante ficam salvos apenas neste aparelho.',
+            'Checkout demonstrativo: nenhuma cobrança é realizada. O pedido e o comprovante ficam salvos apenas neste aparelho.',
             style: TextStyle(fontSize: 12, color: Colors.grey),
           ),
         ],
