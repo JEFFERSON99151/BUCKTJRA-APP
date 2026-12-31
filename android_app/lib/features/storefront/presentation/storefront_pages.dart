@@ -272,11 +272,53 @@ class CatalogPage extends ConsumerStatefulWidget {
 }
 class _CatalogPageState extends ConsumerState<CatalogPage> {
   String category = 'Todos', query = '';
+  final TextEditingController _minPrice = TextEditingController();
+  final TextEditingController _maxPrice = TextEditingController();
+  double? minPrice;
+  double? maxPrice;
+  String quickRange = 'Qualquer preço';
   @override void initState() { super.initState(); category = widget.category ?? 'Todos'; }
+  @override void dispose() { _minPrice.dispose(); _maxPrice.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) {
-    final items = [...products, ...ref.watch(storeProvider).sellerProducts].where((p) => (category == 'Todos' || p.category == category) && ('${p.name} ${p.category} ${p.description}'.toLowerCase().contains(query.toLowerCase()))).toList();
+    final items = [...products, ...ref.watch(storeProvider).sellerProducts].where((p) =>
+      (category == 'Todos' || p.category == category) &&
+      ('${p.name} ${p.category} ${p.description}'.toLowerCase().contains(query.toLowerCase())) &&
+      (minPrice == null || p.price >= minPrice!) &&
+      (maxPrice == null || p.price <= maxPrice!)
+    ).toList();
     return Scaffold(appBar: AppBar(title: const Text('Catálogo')), body: Column(children: [
       Padding(padding: const EdgeInsets.all(12), child: TextField(decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Buscar no catálogo', border: OutlineInputBorder()), onChanged: (v) => setState(() => query = v))),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Align(alignment: Alignment.centerLeft, child: Text('Faixa de preço', style: TextStyle(fontWeight: FontWeight.w700))),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final range in <String>['Qualquer preço', 'Até R\$ 100', 'R\$ 100–250', 'R\$ 250–500', 'Acima de R\$ 500'])
+                ChoiceChip(label: Text(range), selected: quickRange == range, onSelected: (_) => setState(() {
+                  quickRange = range;
+                  switch (range) {
+                    case 'Até R\$ 100': minPrice = null; maxPrice = 100; break;
+                    case 'R\$ 100–250': minPrice = 100; maxPrice = 250; break;
+                    case 'R\$ 250–500': minPrice = 250; maxPrice = 500; break;
+                    case 'Acima de R\$ 500': minPrice = 500; maxPrice = null; break;
+                    default: minPrice = null; maxPrice = null;
+                  }
+                  _minPrice.text = minPrice?.toStringAsFixed(2) ?? '';
+                  _maxPrice.text = maxPrice?.toStringAsFixed(2) ?? '';
+                })),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: TextField(controller: _minPrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Mínimo (R\$)', isDense: true, border: OutlineInputBorder()), onChanged: (value) => setState(() { minPrice = double.tryParse(value.replaceAll(',', '.')); quickRange = 'Personalizado'; }))),
+              const SizedBox(width: 8),
+              Expanded(child: TextField(controller: _maxPrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Máximo (R\$)', isDense: true, border: OutlineInputBorder()), onChanged: (value) => setState(() { maxPrice = double.tryParse(value.replaceAll(',', '.')); quickRange = 'Personalizado'; }))),
+            ]),
+          ],
+        ),
+      ),
       SizedBox(
         height: 48,
         child: ListView(
@@ -356,7 +398,17 @@ class _ProductPageState extends ConsumerState<ProductPage> {
     final store = ref.watch(storeProvider);
     final selectedVariant = p.variantNamed(variant);
     return Scaffold(
-      appBar: AppBar(title: const Text('Detalhes do produto')),
+      appBar: AppBar(title: const Text('Detalhes do produto'), actions: [
+        IconButton(
+          tooltip: store.isFavorite(p) ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
+          onPressed: () async {
+            await ref.read(storeProvider).toggleFavorite(p);
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(store.isFavorite(p) ? 'Produto salvo nos favoritos.' : 'Produto removido dos favoritos.')));
+          },
+          icon: Icon(store.isFavorite(p) ? Icons.favorite : Icons.favorite_border, color: store.isFavorite(p) ? Colors.redAccent : null),
+        ),
+      ]),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
