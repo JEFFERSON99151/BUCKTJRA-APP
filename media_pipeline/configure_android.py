@@ -18,7 +18,7 @@ for permission in (
     if permission not in xml:
         xml = xml.replace(
             "<application",
-            f'    <uses-permission android:name="{permission}" />\\n\\n    <application',
+            f'    <uses-permission android:name="{permission}" />\n\n    <application',
             1,
         )
 xml = re.sub(
