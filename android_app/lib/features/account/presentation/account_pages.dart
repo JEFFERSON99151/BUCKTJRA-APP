@@ -152,6 +152,12 @@ class OrdersPage extends ConsumerWidget {
                   subtitle: Text('${order.createdAt.toLocal()} • R\$ ${order.total.toStringAsFixed(2)}'),
                   children: [
                     ListTile(title: const Text('Endereço'), subtitle: Text(order.address)),
+                    ListTile(title: const Text('CEP'), subtitle: Text(order.postalCode)),
+                    ListTile(title: const Text('Logradouro e número'), subtitle: Text('${order.street}, ${order.houseNumber}')),
+                    ListTile(title: const Text('Bairro / Cidade / UF'), subtitle: Text('${order.district} • ${order.city} / ${order.state}')),
+                    if (order.complement.isNotEmpty) ListTile(title: const Text('Complemento'), subtitle: Text(order.complement)),
+                    if (order.reference.isNotEmpty) ListTile(title: const Text('Ponto de referência'), subtitle: Text(order.reference)),
+                    if (order.deliveryNote.isNotEmpty) ListTile(title: const Text('Recado para o entregador'), subtitle: Text(order.deliveryNote)),
                     ListTile(title: const Text('Pagamento'), subtitle: Text(order.paymentMethod)),
                     ListTile(title: const Text('Status'), subtitle: Text(order.status)),
                     ...order.items.map((item) => ListTile(title: Text(item.name), subtitle: Text('${item.quantity} × R\$ ${item.unitPrice.toStringAsFixed(2)} • ${item.variant}'))),
