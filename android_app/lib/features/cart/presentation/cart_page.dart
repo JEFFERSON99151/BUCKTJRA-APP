@@ -55,7 +55,7 @@ class CartPage extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SelectableText('Pedido: ${order.id}\\nEndereço: ${order.address}\\nPagamento: ${order.paymentMethod}\\nTotal: R\$ ${order.total.toStringAsFixed(2)}\\nStatus: ${order.status}'),
+                    SelectableText('Pedido: ${order.id}\nEndereço: ${order.address}\nPagamento: ${order.paymentMethod}\nTotal: R\$ ${order.total.toStringAsFixed(2)}\nStatus: ${order.status}'),
                     if (order.pixPayload != null) ...[
                       const SizedBox(height: 18),
                       const Text('QR CODE PIX — DEMONSTRAÇÃO', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
@@ -94,7 +94,7 @@ class CartPage extends ConsumerWidget {
   }
 }
 String _demoBoletoLine(String orderId) {
-  final digits = orderId.replaceAll(RegExp(r'[^0-9]'), '').padRight(44, '0');
+  final digits = orderId.replaceAll(RegExp(r'[^0-9]'), '').padRight(47, '0');
   final value = digits.substring(0, 44);
   return '${value.substring(0, 5)}.${value.substring(5, 10)} ${value.substring(10, 15)}.${value.substring(15, 21)} ${value.substring(21, 26)}.${value.substring(26, 32)} ${value.substring(32, 33)} ${value.substring(33, 47).padRight(14, '0')}';
 }
@@ -133,6 +133,7 @@ class _CheckoutDialogState extends State<_CheckoutDialog> {
         children: [
           TextField(
             controller: _address,
+            onChanged: (_) => setState(() {}),
             maxLines: 2,
             decoration: const InputDecoration(
               labelText: 'Endereço para registro do pedido',
