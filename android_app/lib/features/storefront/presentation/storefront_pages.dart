@@ -118,11 +118,50 @@ class HomePage extends ConsumerWidget {
     final store = ref.watch(storeProvider);
     final cats = ['Eletrônicos','Casa','Moda','Esportes','Acessórios'];
     return ListView(padding: const EdgeInsets.all(16), children: [
-      SizedBox(height: 220, child: PageView(children: [
-        _HeroCard(title: 'Descubra sua próxima escolha', subtitle: 'Tecnologia, moda e estilo em um só lugar.', tag: 'BUCKTJRA • NOVA TEMPORADA', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()))),
-        _HeroCard(title: 'Ofertas para sua rotina', subtitle: 'Explore produtos selecionados.', tag: 'OFERTAS EM DESTAQUE', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()))),
-        _HeroCard(title: 'Seu próximo favorito', subtitle: 'Encontre algo que combina com você.', tag: 'EXPLORE A LOJA', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CatalogPage()))),
-      ])),
+      SizedBox(
+        height: 220,
+        child: PageView.builder(
+          itemCount: 5,
+          itemBuilder: (context, index) => Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(
+                    'assets/images/banners/promo_0${index + 1}.webp',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Color(0xFF17132B), Color(0xFF493078)],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const CatalogPage()),
+                      ),
+                      child: const Align(
+                        alignment: Alignment.bottomRight,
+                        child: Padding(
+                          padding: EdgeInsets.all(14),
+                          child: Icon(Icons.arrow_forward, color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
       const SizedBox(height: 24),
       const _SectionTitle('Departamentos'),
       Wrap(spacing: 8, runSpacing: 8, children: cats.map((c) => ActionChip(label: Text(c), onPressed: () { store.feedback(); onCategory(c); })).toList()),
