@@ -47,6 +47,15 @@ class LocalOrder {
     required this.total,
     required this.status,
     this.pixPayload,
+    this.postalCode = '',
+    this.street = '',
+    this.houseNumber = '',
+    this.district = '',
+    this.city = '',
+    this.state = '',
+    this.complement = '',
+    this.reference = '',
+    this.deliveryNote = '',
   });
 
   final String id;
@@ -60,6 +69,15 @@ class LocalOrder {
   final double total;
   final String status;
   final String? pixPayload;
+  final String postalCode;
+  final String street;
+  final String houseNumber;
+  final String district;
+  final String city;
+  final String state;
+  final String complement;
+  final String reference;
+  final String deliveryNote;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -73,6 +91,15 @@ class LocalOrder {
     'total': total,
     'status': status,
     'pixPayload': pixPayload,
+    'postalCode': postalCode,
+    'street': street,
+    'houseNumber': houseNumber,
+    'district': district,
+    'city': city,
+    'state': state,
+    'complement': complement,
+    'reference': reference,
+    'deliveryNote': deliveryNote,
   };
 
   factory LocalOrder.fromJson(Map<String, dynamic> json) => LocalOrder(
@@ -89,6 +116,15 @@ class LocalOrder {
     total: (json['total'] as num).toDouble(),
     status: json['status'] as String,
     pixPayload: json['pixPayload'] as String?,
+    postalCode: json['postalCode'] as String? ?? '',
+    street: json['street'] as String? ?? '',
+    houseNumber: json['houseNumber'] as String? ?? '',
+    district: json['district'] as String? ?? '',
+    city: json['city'] as String? ?? '',
+    state: json['state'] as String? ?? '',
+    complement: json['complement'] as String? ?? '',
+    reference: json['reference'] as String? ?? '',
+    deliveryNote: json['deliveryNote'] as String? ?? '',
   );
 }
 
