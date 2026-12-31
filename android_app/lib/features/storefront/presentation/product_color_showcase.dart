@@ -26,7 +26,7 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
   late final AnimationController _transitionController;
   late final AnimationController _motionController;
   ui.FragmentShader? _productShader;
-  ui.Image? _productImage;
+  ui.ImageInfo? _productImageInfo;
   ImageStream? _imageStream;
   ImageStreamListener? _imageListener;
   double _dragRotation = 0;
@@ -164,7 +164,7 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
     required double tilt,
   }) {
     final shader = _productShader;
-    final image = _productImage;
+    final image = _productImageInfo?.image;
     if (shader == null || image == null) {
       return ProductImage(
         product: widget.product,
