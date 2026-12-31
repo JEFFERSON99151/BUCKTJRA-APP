@@ -13,5 +13,8 @@ class SettingsPage extends ConsumerWidget {
     const Divider(),const Text('Sistema',style:TextStyle(fontWeight:FontWeight.bold)),
     ListTile(leading:const Icon(Icons.cleaning_services),title:const Text('Limpar cache temporário'),subtitle:const Text('Preferências e carrinho não serão apagados.'),onTap:()=>ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Não há cache de mídia gerenciado nesta versão.')))),
     ListTile(leading:const Icon(Icons.cloud_done_outlined),title:const Text('Diagnóstico da API'),subtitle:const Text('Backend não configurado nesta compilação.'),onTap:()=>showDialog(context:context,builder:(_)=>const AlertDialog(title:Text('Diagnóstico'),content:Text('Modo local ativo. Nenhum endpoint de API foi configurado.')))),
+    const SizedBox(height: 28),
+    const Center(child: Text('Desenvolvido por Jefferson Rhuan de Andrade', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: Colors.grey))),
+    const SizedBox(height: 18),
   ]));}
 }
