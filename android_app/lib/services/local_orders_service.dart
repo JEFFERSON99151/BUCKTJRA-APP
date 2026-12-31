@@ -111,7 +111,7 @@ class LocalOrdersService {
         '$id${value.length.toString().padLeft(2, '0')}$value';
     final merchantAccount = field('00', 'br.gov.bcb.pix') +
         field('01', 'demo@bucktjra.invalid');
-    final additional = field('05', txid.substring(0, txid.length.clamp(1, 25)));
+    final additional = field('05', txid.substring(0, txid.length > 25 ? 25 : txid.length));
     final amountText = amount.toStringAsFixed(2);
     final payload = field('00', '01') +
         field('01', '11') +
