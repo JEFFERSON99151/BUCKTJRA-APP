@@ -297,7 +297,11 @@ class _ProductPageState extends ConsumerState<ProductPage> {
       barrierColor: Colors.black,
       transitionDuration: const Duration(milliseconds: 280),
       pageBuilder: (context, animation, secondaryAnimation) {
-        return ProductColorShowcase(product: widget.product, variant: next);
+        return ProductColorShowcase(
+          product: widget.product,
+          variant: next,
+          previousVariant: widget.product.variantNamed(variant),
+        );
       },
       transitionBuilder: (context, animation, secondaryAnimation, child) {
         return FadeTransition(opacity: animation, child: child);
