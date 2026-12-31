@@ -50,14 +50,14 @@ void main() {
   float rowJitter = hash21(floor(honey * vec2(0.58, 0.58))) * 0.075;
   float sweepPosition = 1.12 - progress * 1.32;
   float sweepCoordinate = uv.y + rowJitter;
-  float wave = smoothstep(
-    sweepPosition + 0.105,
+  float wave = 1.0 - smoothstep(
     sweepPosition - 0.035,
+    sweepPosition + 0.105,
     sweepCoordinate
   );
-  float passed = smoothstep(
-    sweepPosition + 0.025,
+  float passed = 1.0 - smoothstep(
     sweepPosition - 0.12,
+    sweepPosition + 0.025,
     sweepCoordinate
   );
   float cellReveal = smoothstep(0.18, 0.86, wave + (1.0 - hexEdge) * 0.08);
