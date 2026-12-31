@@ -29,9 +29,7 @@ class _SellerPageState extends ConsumerState<SellerPage> {
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(storeProvider);
-    final completedOrders = store.orders
-        .where((order) => order.status == 'Pedido local registrado')
-        .toList(growable: false);
+    final completedOrders = store.orders.toList(growable: false);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Seller Hub')),
@@ -193,10 +191,16 @@ class _OrderCard extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text('Status: ${order.status}'),
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text('Pagamento: ${order.paymentMethod}'),
-          ),
+          Align(alignment: Alignment.centerLeft, child: Text('Pagamento: ${order.paymentMethod}')),
+          const SizedBox(height: 6),
+          Align(alignment: Alignment.centerLeft, child: Text('Endereço: ${order.address}')),
+          Align(alignment: Alignment.centerLeft, child: Text('CEP: ${order.postalCode}')),
+          Align(alignment: Alignment.centerLeft, child: Text('Rua: ${order.street}, ${order.houseNumber}')),
+          Align(alignment: Alignment.centerLeft, child: Text('Bairro: ${order.district}')),
+          Align(alignment: Alignment.centerLeft, child: Text('Cidade/UF: ${order.city} - ${order.state}')),
+          if (order.complement.isNotEmpty) Align(alignment: Alignment.centerLeft, child: Text('Complemento: ${order.complement}')),
+          if (order.reference.isNotEmpty) Align(alignment: Alignment.centerLeft, child: Text('Referência: ${order.reference}')),
+          if (order.deliveryNote.isNotEmpty) Align(alignment: Alignment.centerLeft, child: Text('Recado ao entregador: ${order.deliveryNote}')),
           const SizedBox(height: 8),
           ...order.items.map((item) => ListTile(
                 dense: true,
