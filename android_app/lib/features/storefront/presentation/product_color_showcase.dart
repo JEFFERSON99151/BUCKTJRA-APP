@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -23,23 +22,25 @@ class ProductColorShowcase extends StatefulWidget {
 }
 
 class _ProductColorShowcaseState extends State<ProductColorShowcase>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  double _dragRotation = 0;
-  Timer? _returnTimer;
+    with TickerProviderStateMixin {
+  late final AnimationController _transitionController;
+  late final AnimationController _motionController;
   ui.FragmentShader? _productShader;
-  ui.FragmentShader? _auraShader;
+  double _dragRotation = 0;
   bool _shaderLoadFailed = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
+    _transitionController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2200),
+      duration: const Duration(milliseconds: 1900),
     )..forward();
+    _motionController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 5600),
+    )..repeat(reverse: true);
     _loadShader();
-    _returnTimer = Timer(const Duration(milliseconds: 2450), _returnToPurchase);
   }
 
   Future<void> _loadShader() async {
@@ -47,15 +48,8 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
       final program = await ui.FragmentProgram.fromAsset(
         'shaders/holographic_metallic.frag',
       );
-      if (!mounted) {
-        return;
-      }
-      final productShader = program.fragmentShader();
-      final auraShader = program.fragmentShader();
-      setState(() {
-        _productShader = productShader;
-        _auraShader = auraShader;
-      });
+      if (!mounted) return;
+      setState(() => _productShader = program.fragmentShader());
     } catch (_) {
       if (mounted) setState(() => _shaderLoadFailed = true);
     }
@@ -105,8 +99,7 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
       ..setFloat(12, tilt);
   }
 
-  Widget _shaderOverlay({
-    required ui.FragmentShader? shader,
+  Widget _metallicLayer({
     required Widget child,
     required Color previousColor,
     required Color nextColor,
@@ -114,6 +107,7 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
     required double time,
     required double tilt,
   }) {
+    final shader = _productShader;
     if (shader == null) return child;
     return ShaderMask(
       blendMode: BlendMode.srcATop,
@@ -135,16 +129,18 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
 
   @override
   void dispose() {
-    _returnTimer?.cancel();
     _productShader?.dispose();
-    _auraShader?.dispose();
-    _controller.dispose();
+    _transitionController.dispose();
+    _motionController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final previousColor = widget.previousVariant?.color ?? widget.variant.color;
+    final previousColor =
+        widget.previousVariant?.color ?? widget.variant.color;
+    final nextColor = widget.variant.color;
+    final productSize = MediaQuery.sizeOf(context).width * 0.80;
 
     return Material(
       color: const Color(0xFF000000),
@@ -152,93 +148,140 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onPanUpdate: (details) {
-            setState(() => _dragRotation += details.delta.dx * 0.008);
+            setState(() {
+              _dragRotation =
+                  (_dragRotation + details.delta.dx * 0.008).clamp(-0.65, 0.65);
+            });
           },
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Positioned.fill(
-                child: AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, _) {
-                    final t = Curves.easeInOutCubic.transform(_controller.value);
-                    final time = (_controller.lastElapsedDuration?.inMicroseconds ?? 0) / 1000000;
-                    final color = Color.lerp(previousColor, widget.variant.color, t)!;
-                    final aura = DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: RadialGradient(
-                          colors: [
-                            color.withValues(alpha: 0.25),
-                            const Color(0xFF000000),
-                          ],
-                          stops: const [0, 1],
-                        ),
-                      ),
-                    );
-                    return _shaderOverlay(
-                      shader: _auraShader,
-                      child: aura,
-                      previousColor: previousColor,
-                      nextColor: widget.variant.color,
-                      progress: t,
-                      time: time,
-                      tilt: _dragRotation,
-                    );
-                  },
-                ),
+              const Positioned.fill(
+                child: ColoredBox(color: Color(0xFF000000)),
               ),
               AnimatedBuilder(
-                animation: _controller,
+                animation: Listenable.merge([
+                  _transitionController,
+                  _motionController,
+                ]),
                 builder: (context, _) {
-                  final t = Curves.easeInOutCubic.transform(_controller.value);
-                  final time = (_controller.lastElapsedDuration?.inMicroseconds ?? 0) / 1000000;
-                  final color = Color.lerp(previousColor, widget.variant.color, t)!;
-                  final rotation = (t * 1.35) + _dragRotation;
-                  final tilt = 0.10 * (1 - t) + 0.025 * _dragRotation;
-                  final floatY = -10 * (0.5 - (t - 0.5).abs());
-                  final product = Container(
-                    width: MediaQuery.sizeOf(context).width * 0.78,
-                    height: MediaQuery.sizeOf(context).width * 0.78,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(32),
-                      boxShadow: [
-                        BoxShadow(
-                          color: color.withValues(alpha: 0.32),
-                          blurRadius: 58,
-                          spreadRadius: 5,
-                        ),
-                      ],
-                    ),
-                    child: ProductImage(
-                      product: widget.product,
-                      tint: color,
-                      borderRadius: 32,
-                    ),
+                  final transition = Curves.easeInOutCubic.transform(
+                    _transitionController.value,
                   );
-                  return Transform.translate(
-                    offset: Offset(0, floatY),
-                    child: Transform(
-                      alignment: Alignment.center,
-                      transform: Matrix4.identity()
-                        ..setEntry(3, 2, 0.0017)
-                        ..rotateY(rotation)
-                        ..rotateX(tilt),
-                      child: _shaderOverlay(
-                        shader: _productShader,
-                        child: product,
-                        previousColor: previousColor,
-                        nextColor: widget.variant.color,
-                        progress: t,
-                        time: time,
-                        tilt: _dragRotation,
+                  final motion = Curves.easeInOutCubic.transform(
+                    _motionController.value,
+                  );
+                  final time =
+                      (_motionController.lastElapsedDuration?.inMicroseconds ??
+                              0) /
+                          1000000;
+                  final color = Color.lerp(
+                    previousColor,
+                    nextColor,
+                    transition,
+                  )!;
+                  final rotation = (motion - 0.5) * 0.72 + _dragRotation;
+                  final tilt = 0.045 + (motion * 0.035);
+
+                  return Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned(
+                        top: MediaQuery.sizeOf(context).height * 0.59,
+                        child: CustomPaint(
+                          size: Size(productSize * 1.12, 92),
+                          painter: _HolographicFloorPainter(
+                            color: color,
+                            time: time,
+                          ),
+                        ),
                       ),
-                    ),
+                      Transform.translate(
+                        offset: Offset(0, -12 - motion * 13),
+                        child: Transform(
+                          alignment: Alignment.center,
+                          transform: Matrix4.identity()
+                            ..setEntry(3, 2, 0.0018)
+                            ..rotateY(rotation)
+                            ..rotateX(tilt),
+                          child: SizedBox(
+                            width: productSize,
+                            height: productSize,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Transform.translate(
+                                  offset: const Offset(0, 9),
+                                  child: Opacity(
+                                    opacity: 0.30,
+                                    child: ColorFiltered(
+                                      colorFilter: ColorFilter.mode(
+                                        color.withValues(alpha: 0.72),
+                                        BlendMode.srcATop,
+                                      ),
+                                      child: ProductImage(
+                                        product: widget.product,
+                                        borderRadius: 0,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Transform.translate(
+                                  offset: Offset(
+                                    -3.5 + motion * 2,
+                                    -2.5,
+                                  ),
+                                  child: ColorFiltered(
+                                    colorFilter: ColorFilter.mode(
+                                      color.withValues(alpha: 0.22),
+                                      BlendMode.screen,
+                                    ),
+                                    child: ProductImage(
+                                      product: widget.product,
+                                      borderRadius: 0,
+                                    ),
+                                  ),
+                                ),
+                                _metallicLayer(
+                                  previousColor: previousColor,
+                                  nextColor: nextColor,
+                                  progress: transition,
+                                  time: time,
+                                  tilt: _dragRotation,
+                                  child: ProductImage(
+                                    product: widget.product,
+                                    tint: color,
+                                    borderRadius: 0,
+                                  ),
+                                ),
+                                IgnorePointer(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: RadialGradient(
+                                        center: const Alignment(-0.22, -0.30),
+                                        radius: 0.82,
+                                        colors: [
+                                          Colors.white.withValues(alpha: 0.10),
+                                          color.withValues(alpha: 0.10),
+                                          Colors.transparent,
+                                        ],
+                                        stops: const [0, 0.38, 1],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),
               Positioned(
-                top: 22,
-                right: 18,
+                top: 12,
+                right: 12,
                 child: IconButton(
                   tooltip: 'Voltar à compra',
                   onPressed: _returnToPurchase,
@@ -247,21 +290,22 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
                 ),
               ),
               Positioned(
-                bottom: 42,
-                left: 24,
-                right: 24,
+                bottom: 34,
+                left: 22,
+                right: 22,
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       widget.product.name.toUpperCase(),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                        color: Colors.white70,
+                        color: Colors.white54,
                         letterSpacing: 2.2,
-                        fontSize: 11,
+                        fontSize: 10,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 9),
                     Text(
                       widget.variant.name,
                       textAlign: TextAlign.center,
@@ -272,7 +316,7 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
                         letterSpacing: 0.4,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     const Text(
                       'DESLIZE PARA GIRAR',
                       style: TextStyle(
@@ -281,17 +325,15 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
                         letterSpacing: 2,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Retornando à compra…',
-                      style: TextStyle(color: Colors.white38, fontSize: 10),
-                    ),
                     if (_shaderLoadFailed)
                       const Padding(
-                        padding: EdgeInsets.only(top: 6),
+                        padding: EdgeInsets.only(top: 7),
                         child: Text(
-                          'Renderização compatível ativada',
-                          style: TextStyle(color: Colors.white24, fontSize: 9),
+                          'Modo de iluminação compatível',
+                          style: TextStyle(
+                            color: Colors.white24,
+                            fontSize: 9,
+                          ),
                         ),
                       ),
                   ],
@@ -302,5 +344,62 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
         ),
       ),
     );
+  }
+}
+
+class _HolographicFloorPainter extends CustomPainter {
+  const _HolographicFloorPainter({
+    required this.color,
+    required this.time,
+  });
+
+  final Color color;
+  final double time;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height * 0.48);
+    final pulse = 0.88 + (0.12 * (0.5 + 0.5 * ui.lerpDouble(
+      -1,
+      1,
+      (time * 0.45) % 1,
+    )!));
+    final rect = Rect.fromCenter(
+      center: center,
+      width: size.width * pulse,
+      height: size.height * 0.52,
+    );
+
+    final glow = Paint()
+      ..color = color.withValues(alpha: 0.12)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 19);
+    canvas.drawOval(rect.inflate(8), glow);
+
+    final outer = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1
+      ..shader = ui.Gradient.linear(
+        Offset(rect.left, center.dy),
+        Offset(rect.right, center.dy),
+        [
+          color.withValues(alpha: 0),
+          color.withValues(alpha: 0.72),
+          Colors.white.withValues(alpha: 0.24),
+          color.withValues(alpha: 0),
+        ],
+        const [0, 0.36, 0.52, 1],
+      );
+    canvas.drawOval(rect, outer);
+
+    final inner = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.65
+      ..color = color.withValues(alpha: 0.22);
+    canvas.drawOval(rect.deflate(8), inner);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HolographicFloorPainter oldDelegate) {
+    return oldDelegate.color != color || oldDelegate.time != time;
   }
 }
