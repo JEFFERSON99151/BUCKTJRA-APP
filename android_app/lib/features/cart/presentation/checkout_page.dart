@@ -234,7 +234,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     await showDialog<void>(context:context,builder:(dialogContext)=>AlertDialog(
       title:const Text('Pedido registrado neste aparelho'),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        SelectableText('Pedido: $order.id\nEndereço: $order.address\nPagamento: $order.paymentMethod\nTotal: R\$ ' + order.total.toStringAsFixed(2) + '\nStatus: $order.status'),
+        SelectableText('Pedido: ' + order.id + '\nEndereço: ' + order.address + '\nPagamento: ' + order.paymentMethod + '\nTotal: R\$ ' + order.total.toStringAsFixed(2) + '\nStatus: ' + order.status),
         if(order.pixPayload!=null)...[
           const SizedBox(height:12),const Text('PIX — DEMONSTRAÇÃO',textAlign:TextAlign.center),
           Center(child:QrImageView(data:order.pixPayload!,version:QrVersions.auto,size:170,backgroundColor:Colors.white)),
