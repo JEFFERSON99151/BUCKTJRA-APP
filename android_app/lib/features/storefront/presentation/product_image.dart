@@ -42,27 +42,27 @@ class ProductImage extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (product.imageAsset.isNotEmpty)
-              Image.asset(
-                product.imageAsset,
-                fit: BoxFit.cover,
-                frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-                  if (wasSynchronouslyLoaded) return child;
-                  return AnimatedOpacity(
-                    opacity: frame == null ? 0 : 1,
-                    duration: const Duration(milliseconds: 420),
-                    curve: Curves.easeOut,
-                    child: child,
-                  );
-                },
-                errorBuilder: (_, __, ___) => fallback,
+              ColorFiltered(
+                colorFilter: tint == null
+                    ? const ColorFilter.mode(Colors.transparent, BlendMode.dst)
+                    : ColorFilter.mode(tint!, BlendMode.color),
+                child: Image.asset(
+                  product.imageAsset,
+                  fit: BoxFit.cover,
+                  frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                    if (wasSynchronouslyLoaded) return child;
+                    return AnimatedOpacity(
+                      opacity: frame == null ? 0 : 1,
+                      duration: const Duration(milliseconds: 420),
+                      curve: Curves.easeOut,
+                      child: child,
+                    );
+                  },
+                  errorBuilder: (_, __, ___) => fallback,
+                ),
               )
             else
               fallback,
-            if (tint != null)
-              ColoredBox(
-                color: tint!.withValues(alpha: 0.22),
-                child: const SizedBox.expand(),
-              ),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
