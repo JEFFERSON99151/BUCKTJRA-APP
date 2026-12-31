@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/state/store_controller.dart';
 import '../../storefront/presentation/product_image.dart';
+import '../../../services/order_receipt_service.dart';
 
 class CartPage extends ConsumerWidget {
   const CartPage({super.key});
@@ -66,6 +67,8 @@ class CartPage extends ConsumerWidget {
               ],
             ),
           );
+          if (!context.mounted) return;
+          await OrderReceiptService.preview(order);
         },
         child: const Text('Finalizar pedido'),
       ),
