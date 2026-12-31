@@ -129,7 +129,19 @@ class StoreController extends ChangeNotifier {
     if (!ok) { coupon = ''; }
     notifyListeners(); return ok;
   }
-  Future<LocalOrder?> checkout({required String address, required String paymentMethod}) async {
+  Future<LocalOrder?> checkout({
+    required String address,
+    required String paymentMethod,
+    String postalCode = '',
+    String street = '',
+    String houseNumber = '',
+    String district = '',
+    String city = '',
+    String state = '',
+    String complement = '',
+    String reference = '',
+    String deliveryNote = '',
+  }) async {
     if (cart.isEmpty || address.trim().isEmpty) return null;
     final id = 'BJR-${DateTime.now().millisecondsSinceEpoch}';
     final lines = cart.values.map((line) => LocalOrderItem(
@@ -144,6 +156,15 @@ class StoreController extends ChangeNotifier {
       createdAt: DateTime.now(),
       address: address.trim(),
       paymentMethod: paymentMethod,
+      postalCode: postalCode.trim(),
+      street: street.trim(),
+      houseNumber: houseNumber.trim(),
+      district: district.trim(),
+      city: city.trim(),
+      state: state.trim().toUpperCase(),
+      complement: complement.trim(),
+      reference: reference.trim(),
+      deliveryNote: deliveryNote.trim(),
       items: lines,
       subtotal: subtotal,
       shipping: shipping,
