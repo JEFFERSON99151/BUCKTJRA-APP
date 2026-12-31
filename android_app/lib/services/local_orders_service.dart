@@ -56,6 +56,8 @@ class LocalOrder {
     this.complement = '',
     this.reference = '',
     this.deliveryNote = '',
+    this.latitude,
+    this.longitude,
   });
 
   final String id;
@@ -78,6 +80,8 @@ class LocalOrder {
   final String complement;
   final String reference;
   final String deliveryNote;
+  final double? latitude;
+  final double? longitude;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -100,6 +104,8 @@ class LocalOrder {
     'complement': complement,
     'reference': reference,
     'deliveryNote': deliveryNote,
+    'latitude': latitude,
+    'longitude': longitude,
   };
 
   factory LocalOrder.fromJson(Map<String, dynamic> json) => LocalOrder(
@@ -125,6 +131,8 @@ class LocalOrder {
     complement: json['complement'] as String? ?? '',
     reference: json['reference'] as String? ?? '',
     deliveryNote: json['deliveryNote'] as String? ?? '',
+    latitude: (json['latitude'] as num?)?.toDouble(),
+    longitude: (json['longitude'] as num?)?.toDouble(),
   );
 }
 
