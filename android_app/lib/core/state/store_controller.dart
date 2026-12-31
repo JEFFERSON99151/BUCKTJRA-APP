@@ -1,4 +1,6 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/product.dart';
 import '../../features/storefront/data/catalog.dart';
+import '../../services/local_orders_service.dart';
 
 final storeProvider = ChangeNotifierProvider<StoreController>((ref) => StoreController());
 
@@ -20,7 +23,7 @@ class StoreController extends ChangeNotifier {
   StoreController() { _load(); }
   final Map<String, CartLine> cart = {};
   final List<Product> sellerProducts = [];
-  final List<String> orders = [];
+  final List<LocalOrder> orders = [];
   final AudioPlayer _audio = AudioPlayer();
   ThemeMode themeMode = ThemeMode.dark;
   String themeName = 'Escuro OLED';
@@ -51,6 +54,9 @@ class StoreController extends ChangeNotifier {
       if (product != null) {
         cart[savedKey] = CartLine(product, quantity, variant: selectedVariant);
       }
+    }
+    for (final raw in p.getStringList('local_orders') ?? const <String>[]) {
+      try { orders.add(LocalOrder.fromJson(jsonDecode(raw) as Map<String, dynamic>)); } catch (_) { /* Ignore only malformed legacy records. */ }
     }
     sound = p.getBool('sound') ?? true;
     haptics = p.getBool('haptics') ?? true;
@@ -108,12 +114,46 @@ class StoreController extends ChangeNotifier {
     if (!ok) { coupon = ''; }
     notifyListeners(); return ok;
   }
-  String checkout() {
-    if (cart.isEmpty) { return ''; }
-    lastOrder = 'BJR-${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}';
-    orders.insert(0, lastOrder); cart.clear(); coupon = '';
-    notifyListeners(); _persistCart(); feedback('success.wav'); return lastOrder;
+  Future<LocalOrder?> checkout({required String address, required String paymentMethod}) async {
+    if (cart.isEmpty || address.trim().isEmpty) return null;
+    final id = 'BJR-${DateTime.now().millisecondsSinceEpoch}';
+    final lines = cart.values.map((line) => LocalOrderItem(
+      productId: line.product.id,
+      name: line.product.name,
+      unitPrice: line.product.price,
+      quantity: line.quantity,
+      variant: line.variant,
+    )).toList();
+    final order = LocalOrder(
+      id: id,
+      createdAt: DateTime.now(),
+      address: address.trim(),
+      paymentMethod: paymentMethod,
+      items: lines,
+      subtotal: subtotal,
+      shipping: shipping,
+      discount: discount,
+      total: total,
+      status: paymentMethod == 'PIX' ? 'Aguardando pagamento PIX' : 'Pedido local registrado',
+      pixPayload: paymentMethod == 'PIX' ? LocalOrdersService.buildPixPayload(
+        amount: total,
+        txid: id.replaceAll('-', ''),
+      ) : null,
+    );
+    orders.insert(0, order);
+    lastOrder = id;
+    await LocalOrdersService.saveOrders(orders);
+    cart.clear();
+    coupon = '';
+    notifyListeners();
+    await _persistCart();
+    await feedback('success.wav');
+    return order;
   }
+
+  int get completedLocalOrders => orders.length;
+  double get localRevenue => orders.fold(0, (sum, order) => sum + order.total);
+  double get averageTicket => orders.isEmpty ? 0 : localRevenue / orders.length;
   Future<void> setTheme(String value) async {
     themeName = value; themeMode = value == 'Claro' ? ThemeMode.light : ThemeMode.dark;
     await _save(); notifyListeners();
