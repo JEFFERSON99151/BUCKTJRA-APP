@@ -153,10 +153,83 @@ class StoreShell extends ConsumerStatefulWidget {
 class _StoreShellState extends ConsumerState<StoreShell> {
   int tab = 0;
   void go(int index) { ref.read(storeProvider).feedback('menu.wav'); setState(() => tab = index); }
+  Widget _menuItem(IconData icon, String label, VoidCallback onTap) => ListTile(
+        leading: Icon(icon),
+        title: Text(label),
+        dense: true,
+        onTap: () {
+          ref.read(storeProvider).feedback('menu.wav');
+          onTap();
+        },
+      );
+
   @override Widget build(BuildContext context) {
     final store = ref.watch(storeProvider);
     final pages = [HomePage(onCategory: (c) => Navigator.push(context, MaterialPageRoute(builder: (_) => CatalogPage(category: c)))), const CatalogPage(), const CartPage(), const AccountPage()];
-    return Scaffold(
+        return Scaffold(
+      drawer: Drawer(
+        child: SafeArea(
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF17132B), Color(0xFF493078)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.blur_on, color: Color(0xFFD1C4FF), size: 34),
+                    SizedBox(height: 12),
+                    Text('BUCKTJRA', style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 2)),
+                    SizedBox(height: 4),
+                    Text('MEGA MENU ORBITAL', style: TextStyle(color: Colors.white70, fontSize: 11, letterSpacing: 1.5)),
+                  ],
+                ),
+              ),
+              _menuItem(Icons.home_outlined, 'Início', () { Navigator.pop(context); go(0); }),
+              _menuItem(Icons.grid_view_rounded, 'Vitrine de produtos', () { Navigator.pop(context); go(1); }),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text('DEPARTAMENTOS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 1.2, color: Colors.grey)),
+              ),
+              ...['Eletrônicos', 'Casa', 'Moda', 'Esportes', 'Acessórios'].map((category) =>
+                _menuItem(Icons.chevron_right, category, () {
+                  Navigator.pop(context);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => CatalogPage(category: category)));
+                })),
+              const Divider(height: 24),
+              _menuItem(Icons.shopping_bag_outlined, 'Carrinho / Checkout expresso', () { Navigator.pop(context); go(2); }),
+              _menuItem(Icons.store_mall_directory_outlined, 'Seller Hub', () {
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const SellerPage()));
+              }),
+              _menuItem(Icons.auto_awesome, 'BUCKTJRA Copilot', () {
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const CopilotPage()));
+              }),
+              _menuItem(Icons.local_shipping_outlined, 'Meus pedidos', () {
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const OrdersPage()));
+              }),
+              _menuItem(Icons.person_outline, 'Minha conta', () { Navigator.pop(context); go(3); }),
+              _menuItem(Icons.settings_outlined, 'Configurações', () {
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage()));
+              }),
+              const Padding(
+                padding: EdgeInsets.all(18),
+                child: Text('Desenvolvido por Jefferson Rhuan de Andrade', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.grey)),
+              ),
+            ],
+          ),
+        ),
+      ),
       appBar: AppBar(title: const Text('BUCKTJRA', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2)), actions: [
         IconButton(tooltip: 'Buscar produtos', onPressed: () { store.feedback(); showSearch(context: context, delegate: ProductSearch()); }, icon: const Icon(Icons.search)),
         IconButton(tooltip: 'Configurações', onPressed: () { store.feedback(); Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())); }, icon: const Icon(Icons.settings_outlined)),
