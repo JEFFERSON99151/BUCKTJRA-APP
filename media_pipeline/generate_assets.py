@@ -30,7 +30,6 @@ def make_fallback(name: str, path: Path, size: int = 1400) -> None:
     for y in range(size):
         t = y / max(1, size - 1)
         draw.line((0, y, size, y), fill=(12 + int(18*t), 13 + int(13*t), 25 + int(34*t)))
-    draw.ellipse((size*.23, size*.20, size*.78, size*.78), fill=(214,173,85,24), outline=(214,173,85,125), width=5)
     draw.ellipse((size*.20, size*.20, size*.80, size*.82), fill=(214,173,85,22), outline=(214,173,85,120), width=5)
     try:
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", max(24, size // 22))
