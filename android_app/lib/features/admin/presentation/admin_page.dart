@@ -117,7 +117,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
       if (labelResponse.statusCode != 201 && labelResponse.statusCode != 422) {
         throw http.ClientException('Não foi possível validar a label ai-task: HTTP ${labelResponse.statusCode}');
       }
-      final firstLine = prompt.split('\\n').first;
+      final firstLine = prompt.split('\n').first;
       final response = await http.post(
         Uri.parse('https://api.github.com/repos/JEFFERSON99151/BUCKTJRA-APP/issues'),
         headers: {

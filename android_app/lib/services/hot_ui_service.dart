@@ -31,7 +31,7 @@ class HotUiConfig {
       announcement: (json['secret_announcement'] as String? ?? '').trim(),
       bannerTitle: (json['promo_banner_title'] as String? ?? '').trim(),
       bannerSubtitle: (json['promo_banner_subtitle'] as String? ?? '').trim(),
-      discountPercent: discount is num ? discount.toInt().clamp(0, 90) : 0,
+      discountPercent: discount is num ? discount.toInt().clamp(0, 90).toInt() : 0,
     );
   }
 
