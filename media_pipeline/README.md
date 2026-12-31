@@ -1,14 +1,21 @@
-# Pipeline de mídia
+# Pipeline de mídia BUCKTJRA
 
-O CI gera assets originais durante o build:
+O pipeline gera mídia local e reproduzível para que a vitrine funcione sem depender de imagens remotas durante o uso do aplicativo.
 
-- `output/bucktjra_hero_4k.webp`: imagem de destaque 3840×2160, copiada para `android_app/assets/images/`.
-- `output/sounds/*.wav`: efeitos curtos de interface gerados sem dependências externas, copiados para `android_app/assets/sounds/`.
+## Imagens
 
-O Flutter declara ambos os diretórios no `pubspec.yaml`; a tela inicial carrega a imagem com `Image.asset` e os sons são acionados pelos controles de navegação e pesquisa.
+- `output/bucktjra_hero_4k.webp`: banner 3840×2160.
+- `output/images/products/*.webp`: dez imagens quadradas em 1400×1400, uma para cada item do catálogo.
+- `output/images/products/sources.json`: URLs de origem e estado de cada download.
 
-Os arquivos são gerados no runner e empacotados no APK, sem versionar binários grandes no Git. Vídeos em loop, texturas adicionais e modelos 3D não são gerados nesta versão: exigem fontes, pipeline de renderização e orçamento de armazenamento/transferência próprios. Não há pacote lossless ou vídeo 4K ficticiamente incluído.
+As imagens são obtidas de URLs diretas de fontes públicas e convertidas para WebP. O script valida a abertura e decodificação antes de salvar. Se uma fonte estiver indisponível, cria uma arte local de contingência com identificação do produto; assim, nenhum asset fica ausente ou quebrado. Antes de publicar comercialmente, confira os direitos de uso e os termos de cada fonte de imagem.
 
-## Memória e permissões Android
+## Áudio
 
-A imagem 4K é decodificada com limite de largura para reduzir o consumo de RAM em aparelhos móveis. O app declara apenas a permissão INTERNET nesta etapa; reproduzir áudio de assets locais não exige permissões de microfone ou armazenamento, e câmera só será declarada quando existir uma funcionalidade que a utilize. Multidex é ativado no scaffold Android gerado pelo Flutter. `largeHeap` não é habilitado: ele não corrige vazamentos nem substitui otimização de memória.
+`output/sounds/cart_add_chime.wav` é um arpejo original de três notas, com duração de aproximadamente 0,85 s, frequência de amostragem de 44,1 kHz e cauda curta de reverberação. `cart_add.wav` é mantido como alias de compatibilidade. Os demais sons de interface também são sintetizados localmente.
+
+## Build
+
+O GitHub Actions instala Pillow e NumPy, gera a mídia, copia os arquivos para `android_app/assets/`, valida os dez WebP e os WAV e só então executa o Flutter. Os binários gerados permanecem no runner e no artefato do build; não são adicionados ao Git.
+
+A tela usa `Image.asset` e um `errorBuilder` de segurança. O catálogo e o carrinho não fazem requisições de imagem em tempo de execução.
