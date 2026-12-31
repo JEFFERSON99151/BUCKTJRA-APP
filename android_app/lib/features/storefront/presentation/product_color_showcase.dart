@@ -26,7 +26,7 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
   late final AnimationController _transitionController;
   late final AnimationController _motionController;
   ui.FragmentShader? _productShader;
-  ImageInfo? _productImageInfo;
+  ui.Image? _productImage;
   ImageStream? _imageStream;
   ImageStreamListener? _imageListener;
   double _dragRotation = 0;
@@ -98,12 +98,8 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
       final program = await ui.FragmentProgram.fromAsset(
         'shaders/holographic_metallic.frag',
       );
-      if (!mounted) {
-        program.dispose();
-        return;
-      }
+      if (!mounted) return;
       setState(() => _productShader = program.fragmentShader());
-      program.dispose();
     } catch (_) {
       if (mounted) setState(() => _shaderLoadFailed = true);
     }
@@ -112,19 +108,6 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
   void _returnToPurchase() {
     if (mounted && Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
-    }
-  }
-
-  double _channel(Color color, int channel) {
-    switch (channel) {
-      case 0:
-        return color.r;
-      case 1:
-        return color.g;
-      case 2:
-        return color.b;
-      default:
-        return color.a;
     }
   }
 
@@ -137,7 +120,7 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
     required double tilt,
   }) {
     final shader = _productShader;
-    final image = _productImageInfo?.image;
+    final image = _productImage;
     if (shader == null || image == null) {
       return ProductImage(
         product: widget.product,
