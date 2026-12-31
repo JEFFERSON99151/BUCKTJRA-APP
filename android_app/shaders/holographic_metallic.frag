@@ -47,7 +47,7 @@ void main() {
 
   float prism = sin((uv.x * 5.2 + uv.y * 2.1 + time * 0.16 + progress * 1.7) * 6.28318);
   vec3 holo = 0.5 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + prism * 1.65 + time * 0.22 + uTilt * 1.4);
-  float scan = smoothstep(0.95, 0.12, abs(waveField - sweep));
+  float scan = 1.0 - smoothstep(0.12, 0.95, abs(waveField - sweep));
   float grain = noise(uv * uSize * 0.035 + time * 0.2) - 0.5;
 
   vec3 specular = mix(vec3(0.72, 0.82, 1.0), holo, 0.58);
@@ -55,7 +55,7 @@ void main() {
   specular += holo * energy * 0.72;
   specular += vec3(0.12, 0.16, 0.22) * grain;
 
-  float edge = smoothstep(1.35, 0.12, radial);
+  float edge = 1.0 - smoothstep(0.12, 1.35, radial);
   float alpha = clamp((0.12 + fresnel * 0.52 + energy * 0.48 + scan * 0.16) * edge, 0.0, 0.78);
   vec3 color = mix(base, specular, clamp(0.22 + fresnel * 0.45 + energy * 0.55, 0.0, 0.92));
   color += mix(uPrevColor.rgb, uNextColor.rgb, progress) * wave * 0.24;
