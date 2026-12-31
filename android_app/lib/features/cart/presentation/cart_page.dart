@@ -19,13 +19,6 @@ class CartPage extends ConsumerWidget {
                 const Icon(Icons.shopping_cart_outlined, size: 60),
                 const SizedBox(height: 10),
                 const Text('Seu carrinho está vazio.'),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Acesse a aba Categorias para explorar a vitrine.')),
-                  ),
-                  child: const Text('Explorar catálogo'),
-                ),
               ]),
             )
           : ListView(
@@ -45,14 +38,21 @@ class CartPage extends ConsumerWidget {
                         ),
                         title: Text(entry.value.product.name),
                         subtitle: Text(
-                          'R\$ \${entry.value.product.price.toStringAsFixed(2)} • \${entry.value.variant.isEmpty ? 'Padrão' : entry.value.variant}',
+                          'R\$ ' + entry.value.product.price.toStringAsFixed(2) +
+                          ' • ' + (entry.value.variant.isEmpty ? 'Padrão' : entry.value.variant),
                         ),
                         trailing: Wrap(
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            IconButton(onPressed: () => store.change(entry.key, -1), icon: const Icon(Icons.remove_circle_outline)),
-                            Text('\${entry.value.quantity}'),
-                            IconButton(onPressed: () => store.change(entry.key, 1), icon: const Icon(Icons.add_circle_outline)),
+                            IconButton(
+                              onPressed: () => store.change(entry.key, -1),
+                              icon: const Icon(Icons.remove_circle_outline),
+                            ),
+                            Text(entry.value.quantity.toString()),
+                            IconButton(
+                              onPressed: () => store.change(entry.key, 1),
+                              icon: const Icon(Icons.add_circle_outline),
+                            ),
                           ],
                         ),
                       ),
@@ -81,6 +81,7 @@ class CartPage extends ConsumerWidget {
 
 class _MoneyRow extends StatelessWidget {
   const _MoneyRow(this.label, this.value, {this.bold = false});
+
   final String label;
   final double value;
   final bool bold;
@@ -93,7 +94,8 @@ class _MoneyRow extends StatelessWidget {
           children: [
             Text(label, style: TextStyle(fontWeight: bold ? FontWeight.bold : null)),
             Text(
-              '\${value < 0 ? '- ' : ''}R\$ \${value.abs().toStringAsFixed(2).replaceAll('.', ',')}',
+              (value < 0 ? '- ' : '') + 'R\$ ' +
+                  value.abs().toStringAsFixed(2).replaceAll('.', ','),
               style: TextStyle(fontWeight: bold ? FontWeight.w900 : null),
             ),
           ],
