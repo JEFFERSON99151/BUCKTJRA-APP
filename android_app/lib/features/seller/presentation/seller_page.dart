@@ -198,6 +198,8 @@ class _OrderCard extends StatelessWidget {
           Align(alignment: Alignment.centerLeft, child: Text('Rua: ${order.street}, ${order.houseNumber}')),
           Align(alignment: Alignment.centerLeft, child: Text('Bairro: ${order.district}')),
           Align(alignment: Alignment.centerLeft, child: Text('Cidade/UF: ${order.city} - ${order.state}')),
+          if (order.latitude != null && order.longitude != null)
+            Align(alignment: Alignment.centerLeft, child: Text('GPS: ${order.latitude!.toStringAsFixed(6)}, ${order.longitude!.toStringAsFixed(6)}')),
           if (order.complement.isNotEmpty) Align(alignment: Alignment.centerLeft, child: Text('Complemento: ${order.complement}')),
           if (order.reference.isNotEmpty) Align(alignment: Alignment.centerLeft, child: Text('Referência: ${order.reference}')),
           if (order.deliveryNote.isNotEmpty) Align(alignment: Alignment.centerLeft, child: Text('Recado ao entregador: ${order.deliveryNote}')),
