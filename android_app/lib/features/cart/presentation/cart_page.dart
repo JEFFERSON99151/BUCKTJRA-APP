@@ -49,13 +49,13 @@ class CartPage extends ConsumerWidget {
               title: const Text('Pedido salvo neste dispositivo'),
               content: SingleChildScrollView(
                 child: SelectableText(
-                  'Pedido: ${order.id}\\n'
-                  'Endereço: ${order.address}\\n'
-                  'Pagamento: ${order.paymentMethod}\\n'
-                  'Total: R\\$ ${order.total.toStringAsFixed(2)}\\n'
+                  'Pedido: ${order.id}\n'
+                  'Endereço: ${order.address}\n'
+                  'Pagamento: ${order.paymentMethod}\n'
+                  'Total: R\$ ${order.total.toStringAsFixed(2)}\n'
                   'Status: ${order.status}'
-                  '${order.pixPayload == null ? '' : '\\n\\nPIX Copia e Cola (demonstração):\\n${order.pixPayload}'}'
-                  '\\n\\nEste checkout é local. A chave PIX de demonstração não recebe pagamentos.',
+                  '${order.pixPayload == null ? '' : '\n\nPIX Copia e Cola (demonstração):\n${order.pixPayload}'}'
+                  '\n\nEste checkout é local. A chave PIX de demonstração não recebe pagamentos.',
                 ),
               ),
               actions: [
