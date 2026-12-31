@@ -12,7 +12,7 @@ const products = <Product>[
     4.8,
     'Fone over-ear premium com conexão Bluetooth, almofadas macias e controles integrados.',
     Icons.headphones,
-    imageAsset: 'assets/images/products/wave_pro.webp',
+    imageAsset: 'assets/images/products/fone_wave_pro.webp',
     reviewCount: 248,
     variants: [
       ProductVariant('Preto Obsidiana', Color(0xFF202124)),
@@ -32,7 +32,7 @@ const products = <Product>[
     4.7,
     'Relógio inteligente com caixa metálica, pulseira esportiva e recursos para acompanhar atividades diárias.',
     Icons.watch,
-    imageAsset: 'assets/images/products/active_ultra.webp',
+    imageAsset: 'assets/images/products/smartwatch_active.webp',
     reviewCount: 186,
     variants: [
       ProductVariant('Preto Obsidiana', Color(0xFF202124)),
@@ -52,7 +52,7 @@ const products = <Product>[
     4.6,
     'Caixa de som cilíndrica portátil com áudio em 360 graus e iluminação ambiente.',
     Icons.speaker,
-    imageAsset: 'assets/images/products/pulse_360.webp',
+    imageAsset: 'assets/images/products/caixa_pulse_360.webp',
     reviewCount: 153,
     variants: [
       ProductVariant('Preto Grafite', Color(0xFF292D32)),
@@ -72,7 +72,7 @@ const products = <Product>[
     4.9,
     'Carregador compacto de 65 W com tecnologia GaN e conexão USB-C para dispositivos compatíveis.',
     Icons.power,
-    imageAsset: 'assets/images/products/gan_65w.webp',
+    imageAsset: 'assets/images/products/carregador_gan_65w.webp',
     reviewCount: 312,
     variants: [
       ProductVariant('Branco Polar', Color(0xFFF1F1ED)),
@@ -92,7 +92,7 @@ const products = <Product>[
     4.5,
     'Suporte articulado em alumínio para smartphone e tablet, com ajuste de ângulo.',
     Icons.phone_android,
-    imageAsset: 'assets/images/products/aluminum_stand.webp',
+    imageAsset: 'assets/images/products/suporte_articulado.webp',
     reviewCount: 97,
     variants: [
       ProductVariant('Prata Natural', Color(0xFFBFC5CC)),
@@ -112,7 +112,7 @@ const products = <Product>[
     4.8,
     'Luminária minimalista de mesa com desenho contemporâneo para ambientes de estudo e trabalho.',
     Icons.light,
-    imageAsset: 'assets/images/products/aura_lamp.webp',
+    imageAsset: 'assets/images/products/luminaria_aura.webp',
     reviewCount: 124,
     variants: [
       ProductVariant('Branco Neve', Color(0xFFF2F0EA)),
@@ -132,7 +132,7 @@ const products = <Product>[
     4.7,
     'Tênis esportivo para corrida e caminhadas, com cabedal em malha e solado de apoio.',
     Icons.directions_run,
-    imageAsset: 'assets/images/products/velocity_x.webp',
+    imageAsset: 'assets/images/products/tenis_velocity_x.webp',
     reviewCount: 205,
     variants: [
       ProductVariant('Preto Obsidiana', Color(0xFF202124)),
@@ -152,7 +152,7 @@ const products = <Product>[
     4.8,
     'Mochila executiva com tecido resistente à água, compartimento para notebook e organização interna.',
     Icons.backpack,
-    imageAsset: 'assets/images/products/techshield.webp',
+    imageAsset: 'assets/images/products/mochila_techshield.webp',
     reviewCount: 174,
     variants: [
       ProductVariant('Preto Carbono', Color(0xFF202124)),
@@ -172,7 +172,7 @@ const products = <Product>[
     4.5,
     'Óculos de sol estilo aviador com armação leve. Consulte a embalagem para as especificações de proteção UV.',
     Icons.visibility,
-    imageAsset: 'assets/images/products/aviator_carbon.webp',
+    imageAsset: 'assets/images/products/oculos_aviador.webp',
     reviewCount: 88,
     variants: [
       ProductVariant('Preto Ônix', Color(0xFF202124)),
@@ -192,7 +192,7 @@ const products = <Product>[
     4.6,
     'Garrafa térmica em aço inoxidável com tampa e display digital de temperatura.',
     Icons.local_drink,
-    imageAsset: 'assets/images/products/smart_hydro.webp',
+    imageAsset: 'assets/images/products/garrafa_smart_hydro.webp',
     reviewCount: 143,
     variants: [
       ProductVariant('Preto Obsidiana', Color(0xFF202124)),
