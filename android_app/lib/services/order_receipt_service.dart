@@ -19,6 +19,8 @@ class OrderReceiptService {
         pw.Text('Número: ${order.houseNumber}'),
         pw.Text('Bairro: ${order.district}'),
         pw.Text('Cidade/UF: ${order.city} - ${order.state}'),
+        if (order.latitude != null && order.longitude != null)
+          pw.Text('Coordenadas: ${order.latitude!.toStringAsFixed(6)}, ${order.longitude!.toStringAsFixed(6)}'),
         if (order.complement.isNotEmpty) pw.Text('Complemento: ${order.complement}'),
         if (order.reference.isNotEmpty) pw.Text('Ponto de referência: ${order.reference}'),
         if (order.deliveryNote.isNotEmpty) pw.Text('Recado para o entregador: ${order.deliveryNote}'),
