@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import io
 import math
+import shutil
 from pathlib import Path
 from urllib.request import Request, urlopen
 
@@ -32,7 +33,7 @@ def font(size: int) -> ImageFont.ImageFont:
         return ImageFont.load_default()
 
 
-def make_fallback(name: str, path: Path, size: int = 1024) -> None:
+def make_fallback(name: str, path: Path, size: int = 2048) -> None:
     """Create a deterministic premium product illustration if download fails."""
     yy, xx = np.mgrid[0:size, 0:size].astype(np.float32)
     radial = np.clip(1 - np.sqrt(((xx-size*.52)/(size*.85))**2 + ((yy-size*.38)/(size*.72))**2), 0, 1)
@@ -104,7 +105,7 @@ def download_product(name: str, url: str, path: Path) -> None:
             side = min(product.size)
             left = (product.width - side) // 2
             top = (product.height - side) // 2
-            product = product.crop((left, top, left + side, top + side)).resize((1024, 1024), Image.Resampling.LANCZOS)
+            product = product.crop((left, top, left + side, top + side)).resize((2048, 2048), Image.Resampling.LANCZOS)
             product.save(path, "WEBP", quality=90, method=6)
         print(f"[image] downloaded {name}")
     except Exception as error:
@@ -137,6 +138,11 @@ def make_hero(path: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default="media_pipeline/output")
+    parser.add_argument(
+        "--app-assets",
+        default=None,
+        help="Optional Flutter assets directory receiving the generated images.",
+    )
     args = parser.parse_args()
     output = Path(args.output)
     products = output / "images" / "products"
@@ -145,7 +151,18 @@ def main() -> None:
     make_hero(output / "bucktjra_hero_4k.webp")
     for name, url in PRODUCT_SOURCES.items():
         download_product(name, url, products / f"{name}.webp")
-    print(f"Generated hero and {len(PRODUCT_SOURCES)} product images in {output}")
+
+    if args.app_assets:
+        app_assets = Path(args.app_assets)
+        app_products = app_assets / "images" / "products"
+        app_products.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(output / "bucktjra_hero_4k.webp", app_assets / "images" / "bucktjra_hero_4k.webp")
+        for image_path in products.glob("*.webp"):
+            shutil.copy2(image_path, app_products / image_path.name)
+        if len(list(app_products.glob("*.webp"))) < len(PRODUCT_SOURCES):
+            raise RuntimeError("Not all ten product images were copied to Flutter assets.")
+
+    print(f"Generated hero and {len(PRODUCT_SOURCES)} individual product images in {output}")
 
 
 if __name__ == "__main__":
