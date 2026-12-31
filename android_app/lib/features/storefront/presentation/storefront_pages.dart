@@ -153,17 +153,78 @@ class _SectionTitle extends StatelessWidget {
   @override Widget build(BuildContext context) => Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(text, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)), if (action != null) action!]);
 }
 
+class ProductCard extends ConsumerWidget {
+  const ProductCard({super.key, required this.product});
+  final Product product;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          ref.read(storeProvider).feedback();
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => ProductPage(product: product)),
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: ProductImage(product: product, showDiscount: true)),
+              Text(
+                product.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              Text(
+                '★ ${product.rating.toStringAsFixed(1)}  •  ${product.category}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'R\$ ${product.price.toStringAsFixed(2).replaceAll('.', ',')}',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+              ),
+              Text(
+                'R\$ ${product.oldPrice.toStringAsFixed(2).replaceAll('.', ',')}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  decoration: TextDecoration.lineThrough,
+                  color: Colors.grey,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class ProductGrid extends ConsumerWidget {
-  const ProductGrid({super.key, required this.items}); final List<Product> items;
-  @override Widget build(BuildContext context, WidgetRef ref) => GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), itemCount: items.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .72, crossAxisSpacing: 12, mainAxisSpacing: 12), itemBuilder: (context, i) {
-    final p = items[i]; return Card(clipBehavior: Clip.antiAlias, child: InkWell(onTap: () { ref.read(storeProvider).feedback(); Navigator.push(context, MaterialPageRoute(builder: (_) => ProductPage(product: p))); }, child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(child: ProductImage(product: p, showDiscount: true)),
-      Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-      Text('★ ${p.rating.toStringAsFixed(1)}  •  ${p.category}', style: Theme.of(context).textTheme.bodySmall),
-      const SizedBox(height: 4), Text('R\$ ${p.price.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-      Text('R\$ ${p.oldPrice.toStringAsFixed(2).replaceAll('.', ',')}', style: const TextStyle(fontSize: 11, decoration: TextDecoration.lineThrough, color: Colors.grey)),
-    ]))));
-  });
+  const ProductGrid({super.key, required this.items});
+  final List<Product> items;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: items.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        childAspectRatio: .72,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+      ),
+      itemBuilder: (context, index) => ProductCard(product: items[index]),
+    );
+  }
 }
 
 class CatalogPage extends ConsumerStatefulWidget {
@@ -193,7 +254,21 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
               .toList(),
         ),
       ),
-      Expanded(child: items.isEmpty ? const Center(child: Text('Nenhum produto encontrado.')) : GridView.builder(padding: const EdgeInsets.all(12), itemCount: items.length, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: .72, crossAxisSpacing: 12, mainAxisSpacing: 12), itemBuilder: (_, i) => ProductGrid(items: [items[i]]))),
+      Expanded(
+        child: items.isEmpty
+            ? const Center(child: Text('Nenhum produto encontrado.'))
+            : GridView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: items.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  childAspectRatio: .72,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemBuilder: (_, index) => ProductCard(product: items[index]),
+              ),
+      ),
     ]));
   }
 }
