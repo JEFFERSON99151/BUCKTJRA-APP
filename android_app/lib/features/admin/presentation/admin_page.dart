@@ -147,7 +147,7 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
 
   Future<void> _loadRuns() async {
     final runs = await _ota.fetchWorkflowRuns();
-    if (mounted) setState(() => _runs = runs);
+    if (mounted) setState(() => _runs = runs.take(8).toList());
   }
 
   Future<void> _loadIssues() async {
