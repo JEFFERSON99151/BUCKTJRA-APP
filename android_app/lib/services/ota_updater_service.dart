@@ -17,7 +17,7 @@ class OtaRelease {
 class OtaUpdaterService extends ChangeNotifier {
   static const String repository = 'https://api.github.com/repos/JEFFERSON99151/BUCKTJRA-APP';
   static const String releasesUrl = '$repository/releases/latest';
-  static const String workflowRunsUrl = '$repository/actions/runs?per_page=8';
+  static const String workflowRunsUrl = '$repository/actions/runs?per_page=20';
   static const Map<String, String> githubHeaders = {
     'Accept': 'application/vnd.github+json',
     'X-GitHub-Api-Version': '2022-11-28',
@@ -35,7 +35,7 @@ class OtaUpdaterService extends ChangeNotifier {
 
   Map<String, dynamic>? get latestActionsBuild {
     final eligible = workflowRuns.where((run) =>
-      (run['path'] as String? ?? '').endsWith('build_release_apk.yml') && run['conclusion'] == 'success').toList();
+      (run['path'] as String? ?? '').contains('build_release_apk.yml') && run['conclusion'] == 'success').toList();
     eligible.sort((a, b) => (b['created_at'] as String? ?? '').compareTo(a['created_at'] as String? ?? ''));
     return eligible.isEmpty ? null : eligible.first;
   }
