@@ -12,7 +12,7 @@ class StoreSyncService {
       'https://raw.githubusercontent.com/JEFFERSON99151/BUCKTJRA-APP/main/store_config/live_store_state.json';
   static const String apiBaseUrl = String.fromEnvironment(
     'BUCKTJRA_API_URL',
-    defaultValue: 'https://bucktjra-api.onrender.com',
+    defaultValue: 'https://bucktjra-api-ohio.onrender.com',
   );
   final Dio _dio = Dio(BaseOptions(
     connectTimeout: const Duration(seconds: 30),
