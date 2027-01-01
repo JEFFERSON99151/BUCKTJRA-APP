@@ -11,11 +11,10 @@
             <data android:mimeType="text/plain" />
         </intent>
     </queries>
-    <application
+    <application android:largeHeap="true"
         android:name="${applicationName}"
         android:label="BUCKTJRA APP"
         android:icon="@mipmap/ic_launcher"
-        android:largeHeap="true"
         android:usesCleartextTraffic="true">
         <activity
             android:name=".MainActivity"
