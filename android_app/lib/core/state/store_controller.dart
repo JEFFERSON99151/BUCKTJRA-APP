@@ -29,12 +29,31 @@ class StoreController extends ChangeNotifier {
   final HotUiService _hotUi = HotUiService();
 
   void _syncHotUiFlags() {
-    final nextMaintenance = _hotUi.config.maintenanceMode;
-    final nextShipping = _hotUi.config.freeShipping;
-    if (maintenanceMode == nextMaintenance && flashFreeShipping == nextShipping) return;
-    maintenanceMode = nextMaintenance;
-    flashFreeShipping = nextShipping;
-    notifyListeners();
+    final config = _hotUi.config;
+    var changed = false;
+    if (maintenanceMode != config.maintenanceMode || flashFreeShipping != config.freeShipping) {
+      maintenanceMode = config.maintenanceMode;
+      flashFreeShipping = config.freeShipping;
+      changed = true;
+    }
+    if (coupons.length != config.coupons.length || coupons.entries.any((entry) => config.coupons[entry.key] != entry.value)) {
+      coupons..clear()..addAll(config.coupons);
+      changed = true;
+    }
+    for (final entry in config.productOverrides.entries) {
+      final index = _catalogProducts.indexWhere((item) => item.id == entry.key);
+      if (index < 0) continue;
+      final current = _catalogProducts[index];
+      final override = entry.value;
+      final price = (override['price'] as num?)?.toDouble() ?? current.price;
+      final stock = (override['stock'] as num?)?.toInt() ?? current.stock;
+      if (price == current.price && stock == current.stock) continue;
+      final updated = current.copyWith(price: price, stock: stock);
+      _catalogProducts[index] = updated;
+      for (final line in cart.values.where((line) => line.product.id == entry.key)) { line.product = updated; }
+      changed = true;
+    }
+    if (changed) notifyListeners();
   }
   final Map<String, CartLine> cart = {};
   final List<Product> sellerProducts = [];
@@ -321,6 +340,7 @@ class StoreController extends ChangeNotifier {
     coupons[normalized] = percent;
     final p = await SharedPreferences.getInstance();
     await p.setString('store_admin_coupons', jsonEncode(coupons));
+    await _hotUi.applyLocal(_hotUi.config.copyWith(coupons: Map<String, int>.from(coupons)));
     notifyListeners();
   }
 
@@ -355,6 +375,9 @@ class StoreController extends ChangeNotifier {
     await p.setString('store_catalog_overrides', jsonEncode(
       _catalogProducts.map((item) => {'id': item.id, 'price': item.price, 'stock': item.stock}).toList(),
     ));
+    final overrides = Map<String, Map<String, num>>.from(_hotUi.config.productOverrides);
+    overrides[id] = {'price': price, 'stock': stock};
+    await _hotUi.applyLocal(_hotUi.config.copyWith(productOverrides: overrides));
     await _persistCart();
     notifyListeners();
   }
