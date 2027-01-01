@@ -52,6 +52,7 @@ class CheckoutRequest(BaseModel):
     payment_method: str = Field(min_length=2, max_length=40)
     items: list[CheckoutItem] = Field(min_length=1, max_length=50)
     coupon: str | None = None
+    client_order_id: str | None = Field(default=None, min_length=8, max_length=40)
     shipping: float = Field(default=0, ge=0, le=10000)
     delivery_note: str = ""
 
@@ -153,8 +154,15 @@ def update_store(update: AdminUpdate, db: Session = Depends(get_db)) -> dict[str
 @app.post("/api/orders/checkout")
 def checkout(request: CheckoutRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
     try:
+        if DATABASE_URL.startswith('sqlite'):
+            db.connection().exec_driver_sql('BEGIN IMMEDIATE')
         locked_row = db.scalar(select(StoreState).where(StoreState.id == 1).with_for_update())
         state = dict(locked_row.payload) if locked_row is not None else current_state(db)
+        if request.client_order_id:
+            existing_order = db.get(Order, request.client_order_id)
+            if existing_order is not None:
+                db.rollback()
+                return {"ok": True, "order": existing_order.payload, "store": current_state(db), "replayed": True}
         if state.get("maintenance_mode"):
             raise HTTPException(status_code=503, detail="Store is under maintenance")
         products = {str(item.get("id")): item for item in state.get("products", []) if isinstance(item, dict)}
@@ -191,7 +199,7 @@ def checkout(request: CheckoutRequest, db: Session = Depends(get_db)) -> dict[st
         row = db.get(StoreState, 1)
         row.payload = state
         row.updated_at = datetime.now(timezone.utc)
-        order_id = "BJR-" + uuid.uuid4().hex[:12].upper()
+        order_id = request.client_order_id or ("BJR-" + uuid.uuid4().hex[:12].upper())
         tracking = "BJT-" + secrets.token_hex(5).upper()
         receipt = {"order_id": order_id, "tracking_code": tracking, "created_at": datetime.now(timezone.utc).isoformat(),
                    "customer_name": request.customer_name, "address": request.address, "items": normalized,
