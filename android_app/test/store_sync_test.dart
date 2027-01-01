@@ -38,7 +38,9 @@ void main() {
     });
 
     test('controller applies coupon and keeps cart quantity within stock', () async {
-      final store = StoreController(initializeRemote: false, useTransactionalApi: false)..sound = false;
+      final store = StoreController(initializeRemote: false, useTransactionalApi: false)
+        ..sound = false
+        ..haptics = false;
       final product = products.first.copyWith(stock: 2);
       store.add(product);
       store.add(product);
