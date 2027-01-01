@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/product.dart';
 import '../../features/storefront/data/catalog.dart';
 import '../../services/local_orders_service.dart';
+import '../../services/hot_ui_service.dart';
 
 final storeProvider = ChangeNotifierProvider<StoreController>((ref) => StoreController());
 
@@ -20,7 +21,21 @@ class CartLine {
 }
 
 class StoreController extends ChangeNotifier {
-  StoreController() { _load(); }
+  StoreController() {
+    _hotUi.addListener(_syncHotUiFlags);
+    _load();
+    _hotUi.initialize();
+  }
+  final HotUiService _hotUi = HotUiService();
+
+  void _syncHotUiFlags() {
+    final nextMaintenance = _hotUi.config.maintenanceMode;
+    final nextShipping = _hotUi.config.freeShipping;
+    if (maintenanceMode == nextMaintenance && flashFreeShipping == nextShipping) return;
+    maintenanceMode = nextMaintenance;
+    flashFreeShipping = nextShipping;
+    notifyListeners();
+  }
   final Map<String, CartLine> cart = {};
   final List<Product> sellerProducts = [];
   final List<Product> _catalogProducts = List<Product>.from(products);
@@ -285,6 +300,7 @@ class StoreController extends ChangeNotifier {
     maintenanceMode = value;
     final p = await SharedPreferences.getInstance();
     await p.setBool('store_maintenance_mode', value);
+    await _hotUi.applyLocal(_hotUi.config.copyWith(maintenanceMode: value));
     notifyListeners();
   }
 
@@ -292,6 +308,7 @@ class StoreController extends ChangeNotifier {
     flashFreeShipping = value;
     final p = await SharedPreferences.getInstance();
     await p.setBool('store_flash_free_shipping', value);
+    await _hotUi.applyLocal(_hotUi.config.copyWith(freeShipping: value));
     notifyListeners();
   }
 
@@ -346,5 +363,5 @@ class StoreController extends ChangeNotifier {
     notifyListeners();
   }
   @override
-  void dispose() { _audio.dispose(); super.dispose(); }
+  void dispose() { _hotUi.removeListener(_syncHotUiFlags); _audio.dispose(); super.dispose(); }
 }
