@@ -286,7 +286,9 @@ class StoreController extends ChangeNotifier {
             deliveryNote: deliveryNote,
           )
         : null;
-    if (remoteOrder != null) await _hotUi.synchronize();
+    if (remoteOrder != null && remoteOrder['queued'] != true) {
+      await _hotUi.synchronize();
+    }
     final id = remoteOrder?['order_id'] as String? ?? 'BJR-${DateTime.now().millisecondsSinceEpoch}';
     final lines = cart.values.map((line) => LocalOrderItem(
       productId: line.product.id,
