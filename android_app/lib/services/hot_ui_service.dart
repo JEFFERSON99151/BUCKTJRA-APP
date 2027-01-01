@@ -168,7 +168,7 @@ class HotUiService extends ChangeNotifier {
       merged['updated_at'] = DateTime.now().toUtc().toIso8601String();
       await _dio.put<Object?>(endpoint, data: {
         'message': 'chore(store): publish BUCKTJRA global store state',
-        'content': base64Encode(utf8.encode(const JsonEncoder.withIndent('  ').convert(merged))),
+        'content': base64Encode(utf8.encode(JsonEncoder.withIndent('  ').convert(merged))),
         'sha': sha,
       }, options: Options(headers: auth));
       return true;
