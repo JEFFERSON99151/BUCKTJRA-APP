@@ -35,7 +35,6 @@ flutter:
     - shaders/holographic_metallic.frag
   assets:
     - assets/images/
-    - assets/images/products/
     - assets/products/
     - assets/sounds/
     - assets/videos/
