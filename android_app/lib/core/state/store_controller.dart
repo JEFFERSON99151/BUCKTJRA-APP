@@ -409,5 +409,5 @@ class StoreController extends ChangeNotifier {
     notifyListeners();
   }
   @override
-  void dispose() { _hotUi.removeListener(_syncHotUiFlags); _audio.dispose(); super.dispose(); }
+  void dispose() { _hotUi.removeListener(_syncHotUiFlags); _audio?.dispose(); super.dispose(); }
 }
