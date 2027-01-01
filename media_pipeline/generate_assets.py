@@ -78,6 +78,17 @@ def main():
     products=state.get("products",[])
     if len(products)!=240: raise SystemExit(f"Expected 240 products, found {len(products)}")
     output=ROOT/args.output/"images"/"products"; output.mkdir(parents=True,exist_ok=True)
+    hero=ROOT/args.app_assets/"images"/"bucktjra_hero_4k.webp"
+    hero.parent.mkdir(parents=True,exist_ok=True)
+    if not hero.exists():
+        yy,xx=np.mgrid[0:2160,0:3840].astype(np.float32)
+        glow=np.clip(1-np.sqrt(((xx-2700)/2400)**2+((yy-900)/1700)**2),0,1)
+        pixels=np.zeros((2160,3840,3),dtype=np.uint8)
+        pixels[...,0]=5+(glow*20).astype(np.uint8); pixels[...,1]=7+(glow*18).astype(np.uint8); pixels[...,2]=15+(glow*34).astype(np.uint8)
+        hero_image=Image.fromarray(pixels,"RGB"); hero_draw=ImageDraw.Draw(hero_image)
+        hero_draw.text((400,760),"BUCKTJRA",font=load_font(250),fill=(247,245,252))
+        hero_draw.text((420,1080),"TECNOLOGIA • ESTILO • INOVAÇÃO",font=load_font(66),fill=(198,184,224))
+        hero_image.save(hero,"WEBP",quality=95,method=6)
     app=ROOT/args.app_assets/"products"; app.mkdir(parents=True,exist_ok=True)
     for i,p in enumerate(products,1):
         filename=f'{p["id"]}.webp'; dest=output/filename
