@@ -22,6 +22,7 @@ class Product {
     this.imageAsset = '',
     this.specifications = const [],
     this.reviewCount = 0,
+    this.stock = 99,
   });
 
   final String id;
@@ -36,6 +37,16 @@ class Product {
   final String imageAsset;
   final List<String> specifications;
   final int reviewCount;
+  final int stock;
+
+  Product copyWith({double? price, int? stock}) => Product(
+    id, name, category, price ?? this.price, oldPrice, rating, description, icon,
+    variants: variants,
+    imageAsset: imageAsset,
+    specifications: specifications,
+    reviewCount: reviewCount,
+    stock: stock ?? this.stock,
+  );
 
   int get discountPercent {
     if (oldPrice <= 0 || oldPrice <= price) return 0;
