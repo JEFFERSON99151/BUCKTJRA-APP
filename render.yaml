@@ -3,12 +3,14 @@ databases:
     databaseName: bucktjra_store
     user: bucktjra
     plan: free
+    region: ohio
 
 services:
   - type: web
     name: bucktjra-api
     runtime: python
     plan: free
+    region: ohio
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
