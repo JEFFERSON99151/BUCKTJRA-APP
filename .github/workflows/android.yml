@@ -46,6 +46,7 @@ jobs:
           cp media_pipeline/output/sounds/*.wav android_app/assets/sounds/
           test "$(find android_app/assets/products -maxdepth 1 -name '*.webp' -type f | wc -l)" -eq 240
           python - <<'PY'
+          import json
           from pathlib import Path
           from PIL import Image
           files = list(Path('android_app/assets/products').glob('*.webp'))
