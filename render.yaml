@@ -7,7 +7,7 @@ databases:
 
 services:
   - type: web
-    name: bucktjra-api
+    name: bucktjra-api-ohio
     runtime: python
     plan: free
     region: ohio
