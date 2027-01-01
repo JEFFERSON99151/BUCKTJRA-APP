@@ -204,7 +204,7 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
         await _hotUi.publish(_hotUi.config.copyWith(coupons: Map<String, int>.from(store.coupons)), _token.text.trim());
       }
       _couponCode.clear();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cupom ativado no catálogo local.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cupom salvo e ativado; publicação remota feita quando há token.')));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
     }
