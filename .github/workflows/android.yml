@@ -44,7 +44,17 @@ jobs:
           python media_pipeline/generate_sfx.py --output media_pipeline/output/sounds
           mkdir -p android_app/assets/sounds
           cp media_pipeline/output/sounds/*.wav android_app/assets/sounds/
-          test "$(find android_app/assets/images/products -maxdepth 1 -name '*.webp' -type f | wc -l)" -eq 10
+          test "$(find android_app/assets/products -maxdepth 1 -name '*.webp' -type f | wc -l)" -eq 240
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          files = list(Path('android_app/assets/products').glob('*.webp'))
+          assert len(files) == 240, f'Expected 240 images, got {len(files)}'
+          for path in files:
+              with Image.open(path) as image:
+                  assert image.format == 'WEBP' and image.size == (1200, 1200), path
+          print('Verified 240 product images: 1200x1200 WebP')
+          PY
           test -s android_app/assets/images/bucktjra_hero_4k.webp
           for asset in tap.wav menu.wav cart_add.wav cart_add_chime.wav success.wav alert.wav checkout_success.wav color_whoosh.wav ui_tap.wav; do
             test -s "android_app/assets/sounds/$asset"
