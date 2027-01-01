@@ -22,10 +22,10 @@ class CartLine {
 }
 
 class StoreController extends ChangeNotifier {
-  StoreController() {
+  StoreController({bool initializeRemote = true}) {
     _hotUi.addListener(_syncHotUiFlags);
     _load();
-    _hotUi.initialize();
+    if (initializeRemote) _hotUi.initialize();
   }
   final HotUiService _hotUi = HotUiService();
 
