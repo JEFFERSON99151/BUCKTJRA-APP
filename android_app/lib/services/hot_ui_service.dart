@@ -13,6 +13,8 @@ class HotUiConfig {
     this.discountPercent = 0,
     this.maintenanceMode = false,
     this.freeShipping = false,
+    this.coupons = const {'BUCKT10': 10, 'JRAVIP': -30},
+    this.productOverrides = const {},
   });
 
   final String accentHex;
@@ -22,8 +24,10 @@ class HotUiConfig {
   final int discountPercent;
   final bool maintenanceMode;
   final bool freeShipping;
+  final Map<String, int> coupons;
+  final Map<String, Map<String, num>> productOverrides;
 
-  HotUiConfig copyWith({String? accentHex, String? announcement, String? bannerTitle, String? bannerSubtitle, int? discountPercent, bool? maintenanceMode, bool? freeShipping}) => HotUiConfig(
+  HotUiConfig copyWith({String? accentHex, String? announcement, String? bannerTitle, String? bannerSubtitle, int? discountPercent, bool? maintenanceMode, bool? freeShipping, Map<String, int>? coupons, Map<String, Map<String, num>>? productOverrides}) => HotUiConfig(
     accentHex: accentHex ?? this.accentHex,
     announcement: announcement ?? this.announcement,
     bannerTitle: bannerTitle ?? this.bannerTitle,
@@ -31,6 +35,8 @@ class HotUiConfig {
     discountPercent: discountPercent ?? this.discountPercent,
     maintenanceMode: maintenanceMode ?? this.maintenanceMode,
     freeShipping: freeShipping ?? this.freeShipping,
+    coupons: coupons ?? this.coupons,
+    productOverrides: productOverrides ?? this.productOverrides,
   );
 
   Color get accentColor {
@@ -42,6 +48,24 @@ class HotUiConfig {
     final rawHex = json['accent_hex'] as String?;
     final validHex = rawHex != null && RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(rawHex);
     final discount = json['flash_discount_percent'];
+    final rawCoupons = json['coupons'];
+    final parsedCoupons = <String, int>{'BUCKT10': 10, 'JRAVIP': -30};
+    if (rawCoupons is Map) {
+      parsedCoupons..clear()..addAll(rawCoupons.map((key, value) => MapEntry(key.toString(), value is num ? value.toInt() : 0)));
+    }
+    final rawOverrides = json['catalog_overrides'];
+    final parsedOverrides = <String, Map<String, num>>{};
+    if (rawOverrides is Map) {
+      for (final entry in rawOverrides.entries) {
+        if (entry.value is Map) {
+          final value = Map<String, dynamic>.from(entry.value as Map);
+          parsedOverrides[entry.key.toString()] = {
+            if (value['price'] is num) 'price': value['price'] as num,
+            if (value['stock'] is num) 'stock': value['stock'] as num,
+          };
+        }
+      }
+    }
     return HotUiConfig(
       accentHex: validHex ? rawHex! : '#8B5CF6',
       announcement: (json['secret_announcement'] as String? ?? '').trim(),
@@ -50,6 +74,8 @@ class HotUiConfig {
       discountPercent: discount is num ? discount.toInt().clamp(0, 90).toInt() : 0,
       maintenanceMode: json['maintenance_mode'] == true,
       freeShipping: json['flash_free_shipping'] == true,
+      coupons: parsedCoupons,
+      productOverrides: parsedOverrides,
     );
   }
 
@@ -61,6 +87,8 @@ class HotUiConfig {
     'flash_discount_percent': discountPercent,
     'maintenance_mode': maintenanceMode,
     'flash_free_shipping': freeShipping,
+    'coupons': coupons,
+    'catalog_overrides': productOverrides,
   };
 }
 
