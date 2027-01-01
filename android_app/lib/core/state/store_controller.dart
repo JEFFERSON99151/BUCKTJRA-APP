@@ -1,5 +1,7 @@
-import 'package:audioplayers/audioplayers.dart';
+import 'dart:async';
 import 'dart:convert';
+
+import 'package:audioplayers/audioplayers.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,8 +28,18 @@ class StoreController extends ChangeNotifier {
       : _useTransactionalApi = useTransactionalApi,
         _audio = enableAudio ? AudioPlayer() : null {
     _hotUi.addListener(_syncHotUiFlags);
-    _load();
-    if (initializeRemote) _hotUi.initialize();
+    if (initializeRemote) {
+      _load().then((_) async {
+        await _hotUi.initialize();
+        await _retryPendingOrders();
+        _outboxTimer = Timer.periodic(
+          const Duration(seconds: 30),
+          (_) => _retryPendingOrders(),
+        );
+      });
+    } else {
+      _load();
+    }
   }
   final HotUiService _hotUi = HotUiService();
   final bool _useTransactionalApi;
@@ -68,6 +80,9 @@ class StoreController extends ChangeNotifier {
   List<Product> get catalogProducts => List.unmodifiable([..._catalogProducts, ...sellerProducts]);
   final List<LocalOrder> orders = [];
   final AudioPlayer? _audio;
+  Timer? _outboxTimer;
+  bool _retryingOutbox = false;
+  bool _disposed = false;
   ThemeMode themeMode = ThemeMode.dark;
   String themeName = 'Escuro OLED';
   bool sound = true, haptics = true;
@@ -210,6 +225,34 @@ class StoreController extends ChangeNotifier {
     if (!ok) { coupon = ''; }
     notifyListeners(); return ok;
   }
+  Future<void> _retryPendingOrders() async {
+    if (_retryingOutbox || _disposed || !_useTransactionalApi) return;
+    _retryingOutbox = true;
+    try {
+      final outcomes = await StoreSyncService.instance.flushPendingCheckouts();
+      if (outcomes.isEmpty || _disposed) return;
+      var changed = false;
+      for (final entry in outcomes.entries) {
+        final index = orders.indexWhere((order) => order.id == entry.key);
+        if (index < 0) continue;
+        final result = entry.value;
+        final status = result['error'] is String
+            ? result['error'] as String
+            : 'Pedido recebido • rastreio ${result['tracking_code'] ?? 'pendente'}';
+        final updated = Map<String, dynamic>.from(orders[index].toJson())
+          ..['status'] = status;
+        orders[index] = LocalOrder.fromJson(updated);
+        changed = true;
+      }
+      if (changed) {
+        await LocalOrdersService.saveOrders(orders);
+        if (!_disposed) notifyListeners();
+      }
+    } finally {
+      _retryingOutbox = false;
+    }
+  }
+
   Future<LocalOrder?> checkout({
     required String address,
     required String paymentMethod,
@@ -226,8 +269,10 @@ class StoreController extends ChangeNotifier {
     double? longitude,
   }) async {
     if (cart.isEmpty || address.trim().isEmpty) return null;
+    final clientOrderId = 'BJR-${DateTime.now().microsecondsSinceEpoch}';
     final remoteOrder = _useTransactionalApi && StoreSyncService.instance.hasTransactionalApi
         ? await StoreSyncService.instance.checkout(
+            clientOrderId: clientOrderId,
             customerName: profileName.trim().isEmpty ? 'Cliente BUCKTJRA' : profileName.trim(),
             address: address.trim(),
             paymentMethod: paymentMethod,
@@ -277,7 +322,9 @@ class StoreController extends ChangeNotifier {
               : paymentMethod == 'Boleto'
                   ? 'Aguardando pagamento Boleto (demonstração)'
                   : 'Pedido local registrado'
-          : 'Pedido recebido • rastreio ${remoteOrder['tracking_code'] ?? 'pendente'}',
+          : remoteOrder['queued'] == true
+              ? 'Aguardando sincronização • pedido ainda não confirmado'
+              : 'Pedido recebido • rastreio ${remoteOrder['tracking_code'] ?? 'pendente'}',
       pixPayload: paymentMethod == 'PIX' ? LocalOrdersService.buildPixPayload(
         amount: total,
         txid: id.replaceAll('-', ''),
@@ -409,5 +456,11 @@ class StoreController extends ChangeNotifier {
     notifyListeners();
   }
   @override
-  void dispose() { _hotUi.removeListener(_syncHotUiFlags); _audio?.dispose(); super.dispose(); }
+  void dispose() {
+    _disposed = true;
+    _outboxTimer?.cancel();
+    _hotUi.removeListener(_syncHotUiFlags);
+    _audio?.dispose();
+    super.dispose();
+  }
 }
