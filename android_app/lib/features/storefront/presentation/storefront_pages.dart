@@ -227,6 +227,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                 if (config.bannerSubtitle.isNotEmpty) Text(config.bannerSubtitle),
                 if (config.announcement.isNotEmpty) Text(config.announcement),
                 if (config.discountPercent > 0) Text('DESCONTO RELÂMPAGO: ' + config.discountPercent.toString() + '%', style: TextStyle(color: config.accentColor, fontWeight: FontWeight.bold)),
+                if (config.freeShipping) Text('FRETE GRÁTIS RELÂMPAGO ATIVO', style: TextStyle(color: config.accentColor, fontWeight: FontWeight.w900)),
                 Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: _hotUi.isSyncing ? null : _hotUi.synchronize, icon: const Icon(Icons.sync), label: Text(_hotUi.isSyncing ? 'Sincronizando...' : 'Sincronizar agora'))),
                 if (_hotUi.lastError != null) Text('Configuração em cache: ' + _hotUi.lastError!, style: const TextStyle(fontSize: 10, color: Colors.white54)),
               ])),
