@@ -760,6 +760,25 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
                 Text('Publicado: ${_ota.latestRelease!.publishedAt!.toLocal()}',
                   style: const TextStyle(color: Colors.white54, fontSize: 10)),
             ],
+            const Divider(height: 22, color: Color(0x334D5C85)),
+            const Text('ÚLTIMO BUILD // GITHUB ACTIONS', style: TextStyle(color: _purple, fontWeight: FontWeight.bold, fontSize: 11)),
+            const SizedBox(height: 5),
+            if (_ota.latestActionsBuild == null)
+              const Text('Nenhum build APK bem-sucedido disponível entre as execuções carregadas.', style: TextStyle(color: Colors.white54, fontSize: 11))
+            else ...[
+              Text('Run #' + (_ota.latestActionsBuild!['run_number']?.toString() ?? '-') + ' • ' + (_ota.latestActionsBuild!['status'] as String? ?? ''),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+              Text('Commit: ' + _buildCommitDate(_ota.latestActionsBuild), style: const TextStyle(color: Colors.white60, fontSize: 10)),
+              Text('SHA: ' + ((_ota.latestActionsBuild!['head_sha'] as String? ?? '').substring(0, ((_ota.latestActionsBuild!['head_sha'] as String? ?? '').length < 7 ? (_ota.latestActionsBuild!['head_sha'] as String? ?? '').length : 7))),
+                style: const TextStyle(color: Colors.white38, fontSize: 10)),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: _ota.downloading ? null : _downloadActionsBuild,
+                icon: const Icon(Icons.downloading),
+                label: const Text('Baixar / instalar APK do último Build'),
+                style: FilledButton.styleFrom(backgroundColor: _purple),
+              ),
+            ],
             if (_ota.error != null)
               Padding(padding: const EdgeInsets.only(top: 6),
                 child: Text(_ota.error!, style: const TextStyle(color: Color(0xFFFF6475), fontSize: 11))),
@@ -823,6 +842,31 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
               label: Text(_sendingIssue ? 'Enviando...' : 'Criar Issue ai-task'),
             ),
           ),
+        ],
+      )),
+      _panelCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Expanded(child: Text('HISTÓRICO // ÚLTIMAS 5 ORDENS', style: TextStyle(color: _cyan, fontWeight: FontWeight.bold, fontSize: 11))),
+            IconButton(onPressed: _loadingIssues ? null : _loadIssues, icon: const Icon(Icons.refresh, color: _cyan)),
+          ]),
+          if (_loadingIssues) const LinearProgressIndicator(color: _cyan),
+          if (_issues.isEmpty && !_loadingIssues)
+            const Text('Nenhuma Issue ai-task encontrada.', style: TextStyle(color: Colors.white54, fontSize: 11)),
+          for (final issue in _issues)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(issue['title'] as String? ?? 'Ordem sem título', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 12)),
+              subtitle: Text('#' + (issue['number']?.toString() ?? '') + ' • ' + (issue['created_at']?.toString() ?? ''), style: const TextStyle(color: Colors.white54, fontSize: 9)),
+              trailing: Chip(
+                visualDensity: VisualDensity.compact,
+                label: Text(issue['state'] == 'closed' ? 'CONCLUÍDA' : 'ABERTA / EM EXECUÇÃO', style: const TextStyle(fontSize: 8, color: Colors.white)),
+                backgroundColor: issue['state'] == 'closed' ? const Color(0xFF176B52) : const Color(0xFF493078),
+                side: BorderSide.none,
+              ),
+              onTap: () => _selectCommand('gh issue view ' + issue['number'].toString() + ' --repo ' + _repo + ' --web'),
+            ),
         ],
       )),
     ],
