@@ -14,7 +14,7 @@ class AdminPage extends ConsumerStatefulWidget {
   const AdminPage({super.key});
 
   @override
-  State<AdminPage> createState() => _AdminPageState();
+  ConsumerState<AdminPage> createState() => _AdminPageState();
 }
 
 class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProviderStateMixin {
