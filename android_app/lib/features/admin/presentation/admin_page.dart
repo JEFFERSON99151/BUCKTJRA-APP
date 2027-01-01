@@ -871,6 +871,99 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
       )),
     ],
   );
+  Widget _liveStorePanel() {
+    final store = ref.watch(storeProvider);
+    final selected = store.catalogProducts.firstWhere((item) => item.id == _selectedProductId, orElse: () => store.catalogProducts.first);
+    return ListView(
+      padding: const EdgeInsets.only(top: 8, bottom: 24),
+      children: [
+        _panelCard(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('LIVE STORE EDITOR // CONFIGURAÇÃO VISUAL', style: TextStyle(color: _cyan, fontWeight: FontWeight.bold, fontSize: 11)),
+          const SizedBox(height: 10),
+          TextField(controller: _bannerTitle, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Título do banner promocional')),
+          TextField(controller: _bannerSubtitle, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Subtítulo do banner')),
+          TextField(controller: _announcement, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Aviso da loja')),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            value: _selectedAccent,
+            decoration: const InputDecoration(labelText: 'Cor de destaque'),
+            items: const [
+              DropdownMenuItem(value: '#00F5D4', child: Text('Ciano Neon')),
+              DropdownMenuItem(value: '#8B5CF6', child: Text('Roxo Elétrico')),
+              DropdownMenuItem(value: '#10B981', child: Text('Verde Esmeralda')),
+              DropdownMenuItem(value: '#D6AD55', child: Text('Dourado')),
+            ],
+            onChanged: (value) { if (value != null) setState(() => _selectedAccent = value); },
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Modo manutenção', style: TextStyle(color: Colors.white)),
+            subtitle: const Text('Substitui a vitrine por aviso de manutenção.', style: TextStyle(color: Colors.white54, fontSize: 10)),
+            value: store.maintenanceMode, activeColor: _cyan,
+            onChanged: (value) => store.setMaintenanceMode(value),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Frete grátis relâmpago', style: TextStyle(color: Colors.white)),
+            subtitle: const Text('Zera o frete no cálculo do carrinho.', style: TextStyle(color: Colors.white54, fontSize: 10)),
+            value: store.flashFreeShipping, activeColor: _cyan,
+            onChanged: (value) => store.setFlashFreeShipping(value),
+          ),
+          SizedBox(width: double.infinity, child: FilledButton.icon(
+            onPressed: _saveLiveConfig,
+            icon: const Icon(Icons.cloud_upload_outlined),
+            label: const Text('Aplicar / publicar configuração ao vivo'),
+          )),
+          const SizedBox(height: 4),
+          Text(_hotUi.lastError ?? 'Banner e cor são aplicados pelo HotUiService sem recompilar o APK.', style: const TextStyle(color: Colors.white38, fontSize: 9)),
+        ])),
+        _panelCard(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('CUPONS // GERENCIAMENTO', style: TextStyle(color: _cyan, fontWeight: FontWeight.bold, fontSize: 11)),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: TextField(controller: _couponCode, textCapitalization: TextCapitalization.characters, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Código'))),
+            const SizedBox(width: 8),
+            SizedBox(width: 86, child: TextField(controller: _couponPercent, keyboardType: TextInputType.number, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: '%'))),
+          ]),
+          Align(alignment: Alignment.centerRight, child: FilledButton.tonalIcon(onPressed: _saveCoupon, icon: const Icon(Icons.add), label: const Text('Criar / ativar'))),
+          for (final entry in store.coupons.entries)
+            ListTile(
+              dense: true, contentPadding: EdgeInsets.zero,
+              title: Text(entry.key, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              subtitle: Text(entry.value > 0 ? entry.value.toString() + '% de desconto' : 'R\$ ' + (-entry.value).toString() + ',00 de desconto acima de R\$ 200', style: const TextStyle(color: Colors.white54, fontSize: 10)),
+              trailing: IconButton(
+                onPressed: entry.key == 'BUCKT10' || entry.key == 'JRAVIP' ? null : () => store.removeCoupon(entry.key),
+                icon: const Icon(Icons.delete_outline, color: Color(0xFFFF6475)),
+              ),
+            ),
+        ])),
+        _panelCard(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('CATÁLOGO // PREÇO E ESTOQUE', style: TextStyle(color: _cyan, fontWeight: FontWeight.bold, fontSize: 11)),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            value: _selectedProductId,
+            decoration: const InputDecoration(labelText: 'Produto'),
+            items: store.catalogProducts.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name, overflow: TextOverflow.ellipsis))).toList(),
+            onChanged: (id) {
+              if (id == null) return;
+              final product = store.catalogProducts.firstWhere((item) => item.id == id);
+              setState(() { _selectedProductId = id; _productPrice.text = product.price.toStringAsFixed(2); _productStock.text = product.stock.toString(); });
+            },
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: TextField(controller: _productPrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Preço (R$)'))),
+            const SizedBox(width: 8),
+            Expanded(child: TextField(controller: _productStock, keyboardType: TextInputType.number, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Estoque'))),
+          ]),
+          Text('ID: ' + selected.id + ' • estoque atual: ' + selected.stock.toString(), style: const TextStyle(color: Colors.white38, fontSize: 9)),
+          const SizedBox(height: 10),
+          SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: _saveProduct, icon: const Icon(Icons.save), label: const Text('Salvar preço e estoque'))),
+          const Text('Alterações persistem neste aparelho e atualizam os produtos usados na vitrine e no carrinho.', style: TextStyle(color: Colors.white38, fontSize: 9)),
+        ])),
+      ],
+    );
+  }
 }
 
 class _QuickCommand {
