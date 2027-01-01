@@ -55,6 +55,9 @@ class CheckoutRequest(BaseModel):
     shipping: float = Field(default=0, ge=0, le=10000)
     delivery_note: str = ""
 
+class OrderStatusUpdate(BaseModel):
+    status: str = Field(min_length=3, max_length=80)
+
 class AdminUpdate(BaseModel):
     products: dict[str, dict[str, float | int]] = Field(default_factory=dict)
     coupons: dict[str, int] | None = None
@@ -213,3 +216,19 @@ def get_order(order_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
     if order is None:
         raise HTTPException(status_code=404, detail="Order not found")
     return {"order": order.payload, "status": order.status, "tracking_code": order.tracking_code}
+
+
+@app.patch("/api/admin/orders/{order_id}/status", dependencies=[Depends(require_admin)])
+def update_order_status(order_id: str, update: OrderStatusUpdate, db: Session = Depends(get_db)) -> dict[str, Any]:
+    allowed = {"Pedido recebido", "Pagamento confirmado", "Em preparação", "Enviado", "Em trânsito", "Saiu para entrega", "Entregue", "Cancelado"}
+    if update.status not in allowed:
+        raise HTTPException(status_code=422, detail="Unsupported delivery status")
+    order = db.get(Order, order_id)
+    if order is None:
+        order = db.scalar(select(Order).where(Order.tracking_code == order_id))
+    if order is None:
+        raise HTTPException(status_code=404, detail="Order not found")
+    order.status = update.status
+    order.payload = {**order.payload, "status": update.status, "updated_at": datetime.now(timezone.utc).isoformat()}
+    db.commit()
+    return {"ok": True, "order": order.payload}
