@@ -201,8 +201,8 @@ class StoreController extends ChangeNotifier {
   double get total => (subtotal - discount + shipping).clamp(0, double.infinity).toDouble();
   bool applyCoupon(String value) {
     coupon = value.trim().toUpperCase();
-    final value = coupons[coupon];
-    final ok = value != null && (value > 0 || subtotal >= 200);
+    final couponValue = coupons[coupon];
+    final ok = couponValue != null && (couponValue > 0 || subtotal >= 200);
     if (!ok) { coupon = ''; }
     notifyListeners(); return ok;
   }
