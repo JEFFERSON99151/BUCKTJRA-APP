@@ -4,38 +4,49 @@ import 'package:bucktjra_app/core/models/product.dart';
 import 'package:bucktjra_app/features/storefront/data/catalog.dart';
 
 void main() {
-  test('catalog contains exactly ten requested products', () {
-    expect(products, hasLength(10));
-    expect(
-      products.map((product) => product.name).toSet(),
-      containsAll([
-        'Fone Bluetooth Wave Pro',
-        'Smartwatch Active Ultra',
-        'Caixa de Som Pulse 360',
-        'Carregador GaN USB-C 65W',
-        'Suporte Articulado Alumínio',
-        'Luminária Minimalista Aura',
-        'Tênis Running Velocity X',
-        'Mochila Executiva TechShield',
-        'Óculos de Sol Aviador Carbon',
-        'Garrafa Térmica Smart Hydro',
-      ]),
-    );
-  });
-
-  test('every catalog product has five named color variants and local image', () {
-    for (final product in products) {
-      expect(product.variants, hasLength(5), reason: product.name);
-      expect(product.variants.map((variant) => variant.name).toSet(), hasLength(5));
-      expect(product.imageAsset, startsWith('assets/images/products/'));
-      expect(product.discountPercent, greaterThan(0));
+  test('V5 catalog contains 240 products across eight departments', () {
+    expect(products, hasLength(240));
+    expect(products.map((product) => product.id).toSet(), hasLength(240));
+    final departments = products.map((product) => product.category).toSet();
+    expect(departments, hasLength(8));
+    for (final department in departments) {
+      expect(
+        products.where((product) => product.category == department),
+        hasLength(30),
+        reason: department,
+      );
     }
   });
 
-  test('catalog covers all five departments', () {
+  test('every product has five named colors and a local WebP asset', () {
+    for (final product in products) {
+      expect(product.variants, hasLength(5), reason: product.name);
+      expect(
+        product.variants.map((variant) => variant.name).toSet(),
+        hasLength(5),
+        reason: product.name,
+      );
+      expect(product.imageAsset, startsWith('assets/products/'));
+      expect(product.imageAsset, endsWith('.webp'));
+      expect(product.discountPercent, greaterThan(0));
+      expect(product.rating, inInclusiveRange(4.5, 5.0));
+      expect(product.stock, greaterThanOrEqualTo(0));
+    }
+  });
+
+  test('catalog covers all eight V5 departments', () {
     expect(
       products.map((product) => product.category).toSet(),
-      containsAll(['Eletrônicos', 'Casa', 'Moda', 'Esportes', 'Acessórios']),
+      containsAll([
+        'Academia & Fitness',
+        'Suplementos & Vitaminas',
+        'Calçados & Tênis',
+        'Infantil & Kids',
+        'Moda Masculina & Streetwear',
+        'Moda Feminina & Casual',
+        'Eletrônicos & Tech',
+        'Casa, Escritório & Utilidades',
+      ]),
     );
   });
 
