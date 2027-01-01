@@ -8,7 +8,6 @@ import '../../admin/presentation/admin_page.dart';
 
 import '../../../core/models/product.dart';
 import '../../../core/state/store_controller.dart';
-import '../data/catalog.dart';
 import 'product_color_showcase.dart';
 import 'product_image.dart';
 import '../../cart/presentation/cart_page.dart';
@@ -708,6 +707,7 @@ class ProductCard extends ConsumerWidget {
                 'R\$ ${product.price.toStringAsFixed(2).replaceAll('.', ',')}',
                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
               ),
+              Text(product.stock > 0 ? 'Estoque: ${product.stock}' : 'ESGOTADO', style: TextStyle(fontSize: 10, color: product.stock > 0 ? Colors.white54 : Colors.redAccent)),
               Text(
                 'R\$ ${product.oldPrice.toStringAsFixed(2).replaceAll('.', ',')}',
                 style: const TextStyle(
@@ -920,6 +920,8 @@ class _ProductPageState extends ConsumerState<ProductPage> {
               style: const TextStyle(color: Colors.grey, decoration: TextDecoration.lineThrough),
             ),
           const SizedBox(height: 4),
+          Text(p.stock > 0 ? 'Estoque disponível: ${p.stock}' : 'Produto esgotado', style: TextStyle(color: p.stock > 0 ? Colors.green : Colors.redAccent, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
           const Text('Simulação de parcelamento: até 10x sem juros', style: TextStyle(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 16),
           Text(p.description),
@@ -979,7 +981,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
           const Text('Frete calculado no checkout: grátis a partir de R\$ 199,00; caso contrário, R\$ 19,90.'),
           const SizedBox(height: 24),
           FilledButton.icon(
-            onPressed: () {
+            onPressed: p.stock <= 0 ? null : () {
               store.add(p, variant);
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Adicionado ao carrinho')));
             },
@@ -987,7 +989,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
             label: const Text('Adicionar ao Carrinho'),
           ),
           OutlinedButton(
-            onPressed: () {
+            onPressed: p.stock <= 0 ? null : () {
               store.add(p, variant);
               Navigator.push(context, MaterialPageRoute(builder: (_) => const CartPage()));
             },
