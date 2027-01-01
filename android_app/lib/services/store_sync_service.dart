@@ -26,9 +26,15 @@ class StoreSyncService {
     final root = await getDatabasesPath();
     _database = await openDatabase(
       p.join(root, 'bucktjra_store_cache.db'),
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('CREATE TABLE store_cache (cache_key TEXT PRIMARY KEY, payload TEXT NOT NULL, updated_at TEXT NOT NULL)');
+        await db.execute('CREATE TABLE store_outbox (client_order_id TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at TEXT NOT NULL)');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('CREATE TABLE IF NOT EXISTS store_outbox (client_order_id TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at TEXT NOT NULL)');
+        }
       },
     );
     return _database!;
@@ -105,7 +111,72 @@ class StoreSyncService {
 
   bool get hasTransactionalApi => apiBaseUrl.isNotEmpty;
 
+  Future<void> _enqueueCheckout(String clientOrderId, Map<String, dynamic> payload) async {
+    final db = await database;
+    await db.insert(
+      'store_outbox',
+      {
+        'client_order_id': clientOrderId,
+        'payload': jsonEncode(payload),
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<Map<String, Map<String, dynamic>>> flushPendingCheckouts() async {
+    if (!hasTransactionalApi) return {};
+    final db = await database;
+    final rows = await db.query('store_outbox', orderBy: 'created_at ASC');
+    final outcomes = <String, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final clientOrderId = row['client_order_id'] as String;
+      final payload = jsonDecode(row['payload'] as String) as Map<String, dynamic>;
+      try {
+        final response = await _dio.post<Map<String, dynamic>>(
+          '${apiBaseUrl.replaceAll(RegExp(r'/+
+  Future<Map<String, dynamic>> getOrder(String orderId) async {
+    if (!hasTransactionalApi) throw StateError('Order tracking API is not configured.');
+    final response = await _dio.get<Map<String, dynamic>>(
+      '${apiBaseUrl.replaceAll(RegExp(r'/+$'), '')}/api/orders/$orderId',
+    );
+    return response.data ?? <String, dynamic>{};
+  }
+
+  Future<void> close() async {
+    await _database?.close();
+    _database = null;
+    _dio.close(force: true);
+  }
+}
+), '')}/api/orders/checkout',
+          data: payload,
+        );
+        final data = response.data;
+        if (data == null || data['ok'] != true || data['order'] is! Map) {
+          throw StateError('The backend did not confirm the queued order.');
+        }
+        await db.delete('store_outbox', where: 'client_order_id = ?', whereArgs: [clientOrderId]);
+        final state = data['store'];
+        if (state is Map) await _cache(Map<String, dynamic>.from(state));
+        outcomes[clientOrderId] = Map<String, dynamic>.from(data['order'] as Map);
+      } on DioException catch (error) {
+        final status = error.response?.statusCode;
+        if (status != null && status >= 400 && status < 500) {
+          await db.delete('store_outbox', where: 'client_order_id = ?', whereArgs: [clientOrderId]);
+          outcomes[clientOrderId] = {'error': 'Pedido recusado pelo servidor (HTTP $status).'};
+        } else {
+          break;
+        }
+      } catch (_) {
+        break;
+      }
+    }
+    return outcomes;
+  }
+
   Future<Map<String, dynamic>> checkout({
+    required String clientOrderId,
     required String customerName,
     required String address,
     required String paymentMethod,
@@ -117,25 +188,57 @@ class StoreSyncService {
     if (!hasTransactionalApi) {
       throw StateError('Transactional checkout requires BUCKTJRA_API_URL.');
     }
-    final response = await _dio.post<Map<String, dynamic>>(
-      '${apiBaseUrl.replaceAll(RegExp(r'/+$'), '')}/api/orders/checkout',
-      data: {
-        'customer_name': customerName,
-        'address': address,
-        'payment_method': paymentMethod,
-        'items': items,
-        'coupon': coupon.isEmpty ? null : coupon,
-        'shipping': shipping,
-        'delivery_note': deliveryNote,
-      },
+    final payload = <String, dynamic>{
+      'client_order_id': clientOrderId,
+      'customer_name': customerName,
+      'address': address,
+      'payment_method': paymentMethod,
+      'items': items,
+      'coupon': coupon.isEmpty ? null : coupon,
+      'shipping': shipping,
+      'delivery_note': deliveryNote,
+    };
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '${apiBaseUrl.replaceAll(RegExp(r'/+
+  Future<Map<String, dynamic>> getOrder(String orderId) async {
+    if (!hasTransactionalApi) throw StateError('Order tracking API is not configured.');
+    final response = await _dio.get<Map<String, dynamic>>(
+      '${apiBaseUrl.replaceAll(RegExp(r'/+$'), '')}/api/orders/$orderId',
     );
-    final data = response.data;
-    if (data == null || data['ok'] != true) {
-      throw StateError('Transactional checkout was not confirmed by the server.');
+    return response.data ?? <String, dynamic>{};
+  }
+
+  Future<void> close() async {
+    await _database?.close();
+    _database = null;
+    _dio.close(force: true);
+  }
+}
+), '')}/api/orders/checkout',
+        data: payload,
+      );
+      final data = response.data;
+      if (data == null || data['ok'] != true || data['order'] is! Map) {
+        throw StateError('Transactional checkout was not confirmed by the server.');
+      }
+      final db = await database;
+      await db.delete('store_outbox', where: 'client_order_id = ?', whereArgs: [clientOrderId]);
+      final state = data['store'];
+      if (state is Map) await _cache(Map<String, dynamic>.from(state));
+      return Map<String, dynamic>.from(data['order'] as Map);
+    } on DioException catch (error) {
+      final status = error.response?.statusCode;
+      final isTemporary = status == null || status >= 500;
+      if (!isTemporary) rethrow;
+      await _enqueueCheckout(clientOrderId, payload);
+      return {
+        'order_id': clientOrderId,
+        'tracking_code': 'AGUARDANDO_SYNC',
+        'status': 'Aguardando sincronização',
+        'queued': true,
+      };
     }
-    final state = data['store'];
-    if (state is Map) await _cache(Map<String, dynamic>.from(state));
-    return Map<String, dynamic>.from(data['order'] as Map);
   }
 
   Future<Map<String, dynamic>> getOrder(String orderId) async {
