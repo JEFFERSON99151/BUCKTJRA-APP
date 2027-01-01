@@ -205,7 +205,6 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
   @override
   void dispose() {
-    _hotUi.dispose();
     super.dispose();
   }
   @override
