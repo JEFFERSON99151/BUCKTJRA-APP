@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/state/store_controller.dart';
-import 'features/storefront/presentation/storefront_pages.dart';
 import 'features/splash/presentation/splash_page.dart';
 import 'services/hot_ui_service.dart';
 
