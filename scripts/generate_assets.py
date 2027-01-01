@@ -1,275 +1,163 @@
 #!/usr/bin/env python3
-"""Fetch real Wikimedia Commons photographs for all BUCKTJRA catalog products."""
 from __future__ import annotations
-
-import argparse
-import io
-import json
-import re
-import time
-import urllib.parse
-import urllib.request
+import argparse, hashlib, io, json, time, urllib.parse, urllib.request
 from pathlib import Path
-
 from PIL import Image, ImageOps
 
-ROOT = Path(__file__).resolve().parents[1]
-STATE = ROOT / "store_config" / "live_store_state.json"
-USER_AGENT = "BUCKTJRA-App/1.0 (https://github.com/JEFFERSON99151/BUCKTJRA-APP)"
-MIN_BYTES = 15 * 1024
-SIZE = (900, 900)
-
-CATEGORY_TERMS = {
-    "Academia & Fitness": ["fitness workout", "gym dumbbell", "sportswear", "water bottle"],
-    "Suplementos & Vitaminas": ["protein powder", "vitamin supplement", "nutrition jar", "fitness shake"],
-    "Calçados & Tênis": ["running shoes", "sneakers", "sport shoes", "footwear"],
-    "Infantil & Kids": ["kids clothing", "children shoes", "school backpack", "wooden toy"],
-    "Moda Masculina & Streetwear": ["mens jacket", "hoodie", "cargo pants", "t-shirt"],
-    "Moda Feminina & Casual": ["womens fashion", "handbag", "sportswear women", "jacket"],
-    "Eletrônicos & Tech": ["headphones", "smartwatch", "usb charger", "bluetooth speaker"],
-    "Casa, Escritório & Utilidades": ["desk lamp", "thermos bottle", "office organizer", "coffee mug"],
+ROOT=Path(__file__).resolve().parents[1]
+STATE=ROOT/"store_config/live_store_state.json"
+UA="BUCKTJRA-BuildBot/1.0 (https://github.com/JEFFERSON99151/BUCKTJRA-APP; contact@bucktjra.app)"
+MIN_BYTES=15*1024
+SIZE=(900,900)
+CATEGORY_TERMS={
+ "Academia & Fitness":"fitness",
+ "Suplementos & Vitaminas":"supplement",
+ "Calçados & Tênis":"sneakers",
+ "Infantil & Kids":"toys",
+ "Moda Masculina & Streetwear":"jacket",
+ "Moda Feminina & Casual":"handbag",
+ "Eletrônicos & Tech":"headphones",
+ "Casa, Escritório & Utilidades":"lamp",
 }
-GLOBAL_TERMS = ["product", "fashion", "sport", "electronics"]
+GLOBAL_TERMS=["sport","clothing","electronics","shoes"]
 
+def category_for(p):
+ c=str(p.get("category","")).strip()
+ if c in CATEGORY_TERMS: return c
+ s=c.lower()
+ rules=[
+  (("suplement","vitamina"),"Suplementos & Vitaminas"),
+  (("calçado","tenis","tênis","shoe"),"Calçados & Tênis"),
+  (("infantil","kids","child"),"Infantil & Kids"),
+  (("femin","woman"),"Moda Feminina & Casual"),
+  (("mascul","street","men"),"Moda Masculina & Streetwear"),
+  (("eletr","tech"),"Eletrônicos & Tech"),
+  (("casa","escrit","home"),"Casa, Escritório & Utilidades")]
+ for words,result in rules:
+  if any(w in s for w in words): return result
+ return "Academia & Fitness"
 
-def request_json(url: str) -> dict:
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.loads(response.read().decode("utf-8"))
+def search_commons(term):
+ params=urllib.parse.urlencode({"action":"query","generator":"search","gsrnamespace":6,
+  "gsrsearch":f"filetype:bitmap {term}","gsrlimit":50,"prop":"imageinfo",
+  "iiprop":"url","iiurlwidth":900,"format":"json"})
+ req=urllib.request.Request("https://commons.wikimedia.org/w/api.php?"+params,headers={"User-Agent":UA})
+ with urllib.request.urlopen(req,timeout=40) as r: data=json.loads(r.read().decode())
+ found=[]; seen=set()
+ for page in (data.get("query") or {}).get("pages",{}).values():
+  info=(page.get("imageinfo") or [{}])[0]; url=info.get("thumburl") or info.get("url")
+  if url and url not in seen:
+   seen.add(url); found.append({"title":page.get("title",""),"url":url,"term":term})
+ return found
 
+def download(source):
+ try:
+  req=urllib.request.Request(source["url"],headers={"User-Agent":UA})
+  with urllib.request.urlopen(req,timeout=45) as r: raw=r.read()
+  if len(raw)<=MIN_BYTES: return None
+  with Image.open(io.BytesIO(raw)) as im:
+   im.verify()
+  with Image.open(io.BytesIO(raw)) as im:
+   if im.width<450 or im.height<450: return None
+  return raw
+ except Exception as e:
+  print(f"[photo] rejected {source.get('url','')}: {e}"); return None
 
-def category_for(product: dict) -> str:
-    category = str(product.get("category", "")).strip()
-    if category in CATEGORY_TERMS:
-        return category
-    lowered = category.lower()
-    if any(word in lowered for word in ("suplement", "vitamina")):
-        return "Suplementos & Vitaminas"
-    if any(word in lowered for word in ("calçado", "tenis", "tênis")):
-        return "Calçados & Tênis"
-    if any(word in lowered for word in ("infantil", "kids")):
-        return "Infantil & Kids"
-    if "femin" in lowered:
-        return "Moda Feminina & Casual"
-    if any(word in lowered for word in ("mascul", "street")):
-        return "Moda Masculina & Streetwear"
-    if any(word in lowered for word in ("eletr", "tech")):
-        return "Eletrônicos & Tech"
-    if any(word in lowered for word in ("casa", "escrit")):
-        return "Casa, Escritório & Utilidades"
-    return "Academia & Fitness"
+def write_photo(raw,path,variant=0):
+ with Image.open(io.BytesIO(raw)) as im:
+  im=im.convert("RGB")
+  if variant:
+   w,h=im.size; scale=.965+(variant%5)*.006
+   cw,ch=int(w*scale),int(h*scale)
+   left=int((w-cw)*((variant*37)%101)/100) if w>cw else 0
+   top=int((h-ch)*((variant*61)%101)/100) if h>ch else 0
+   im=im.crop((left,top,left+cw,top+ch))
+  im=ImageOps.fit(im,SIZE,method=Image.Resampling.LANCZOS)
+  buf=io.BytesIO(); im.save(buf,"WEBP",quality=92,method=6)
+ payload=buf.getvalue()
+ if len(payload)<=MIN_BYTES: raise RuntimeError(f"WebP too small: {len(payload)} bytes")
+ path.write_bytes(payload)
+ with Image.open(path) as check:
+  if check.format!="WEBP" or check.size!=SIZE: raise RuntimeError(f"Invalid image: {path}")
 
+def main():
+ successful_by_category={cat:[] for cat in CATEGORY_TERMS}
+ global_pool=[]
+ ap=argparse.ArgumentParser()
+ ap.add_argument("--output",default="media_pipeline/output")
+ ap.add_argument("--app-assets",default="android_app/assets")
+ args=ap.parse_args()
+ products=json.loads(STATE.read_text(encoding="utf-8")).get("products",[])
+ if len(products)!=240: raise RuntimeError(f"Expected 240 products, found {len(products)}")
+ output=ROOT/args.output/"images/products"; target=ROOT/args.app_assets/"products"
+ output.mkdir(parents=True,exist_ok=True); target.mkdir(parents=True,exist_ok=True)
 
-def search_commons(term: str) -> list[dict]:
-    params = urllib.parse.urlencode({
-        "action": "query",
-        "generator": "search",
-        "gsrnamespace": 6,
-        "gsrsearch": f"filetype:bitmap {term}",
-        "gsrlimit": 80,
-        "prop": "imageinfo",
-        "iiprop": "url",
-        "iiurlwidth": 900,
-        "format": "json",
-    })
-    data = request_json("https://commons.wikimedia.org/w/api.php?" + params)
-    pages = (data.get("query") or {}).get("pages") or {}
-    found = []
-    for page in pages.values():
-        info = (page.get("imageinfo") or [{}])[0]
-        url = info.get("thumburl") or info.get("url")
-        if not url:
-            continue
-        found.append({"title": page.get("title", ""), "url": url, "term": term})
-    return found
+ category_candidates={}
+ for i,(cat,term) in enumerate(CATEGORY_TERMS.items()):
+  print(f"[commons] {cat}: single search '{term}', gsrlimit=50")
+  try: category_candidates[cat]=search_commons(term)
+  except Exception as e:
+   print(f"[commons] primary search failed for {cat}: {e}"); category_candidates[cat]=[]
+  if i<len(CATEGORY_TERMS)-1: time.sleep(.6)
 
+ needs_fallback=any(len({x["url"] for x in category_candidates[c]})<30 for c in CATEGORY_TERMS)
+ fallback=[]
+ if needs_fallback:
+  for i,term in enumerate(GLOBAL_TERMS):
+   print(f"[commons] broad fallback '{term}'")
+   try: fallback.extend(search_commons(term))
+   except Exception as e: print(f"[commons] fallback failed '{term}': {e}")
+   if i<len(GLOBAL_TERMS)-1: time.sleep(.6)
 
-def collect_searches(terms: list[str], label: str) -> list[dict]:
-    results: list[dict] = []
-    seen: set[str] = set()
-    for term in terms:
-        for attempt in range(2):
-            try:
-                found = search_commons(term)
-                if not found:
-                    print(f"[commons] no results for '{term}' ({label}); trying next term")
-                for item in found:
-                    if item["url"] not in seen:
-                        seen.add(item["url"])
-                        results.append(item)
-                break
-            except Exception as error:
-                print(f"[commons] '{term}' attempt {attempt + 1}/2 failed: {error}")
-                if attempt == 0:
-                    time.sleep(2)
-        if results:
-            # Gather several different query result sets for better variety.
-            continue
-    return results
+ unique={}
+ for items in category_candidates.values():
+  for x in items: unique.setdefault(x["url"],x)
+ for x in fallback: unique.setdefault(x["url"],x)
+ downloaded={}
+ for source in unique.values():
+  raw=download(source)
+  if raw is not None:
+   digest=hashlib.sha256(raw).hexdigest()
+   downloaded.setdefault(digest,(raw,source))
+   global_pool.append((raw,source))
+  time.sleep(.15)
+ # Remove duplicate byte-identical files from the global pool.
+ global_pool=list({hashlib.sha256(raw).hexdigest():(raw,src) for raw,src in global_pool}.values())
+ if not global_pool: raise RuntimeError("No valid real Wikimedia photos could be downloaded; refusing synthetic fallback.")
 
+ for cat,candidates in category_candidates.items():
+  by_url={x["url"]:x for x in candidates}; pool=[]; seen=set()
+  for raw,src in global_pool:
+   if src["url"] in by_url:
+    digest=hashlib.sha256(raw).hexdigest()
+    if digest not in seen: seen.add(digest); pool.append((raw,src))
+  if len(pool)<30:
+   for raw,src in global_pool:
+    digest=hashlib.sha256(raw).hexdigest()
+    if digest not in seen: seen.add(digest); pool.append((raw,src))
+    if len(pool)>=30: break
+  successful_by_category[cat]=pool or global_pool
+  print(f"[commons] {cat}: {len(successful_by_category[cat])} real unique sources available")
 
-def download_photo(source: dict, destination: Path) -> bool:
-    try:
-        request = urllib.request.Request(source["url"], headers={"User-Agent": USER_AGENT})
-        with urllib.request.urlopen(request, timeout=40) as response:
-            raw = response.read()
-        if len(raw) <= MIN_BYTES:
-            return False
-        with Image.open(io.BytesIO(raw)) as image:
-            image.verify()
-        with Image.open(io.BytesIO(raw)) as image:
-            if image.width < 450 or image.height < 450:
-                return False
-            converted = ImageOps.fit(
-                image.convert("RGB"), SIZE, method=Image.Resampling.LANCZOS
-            )
-            output = io.BytesIO()
-            converted.save(output, "WEBP", quality=90, method=6)
-        payload = output.getvalue()
-        if len(payload) <= MIN_BYTES:
-            return False
-        with Image.open(io.BytesIO(payload)) as check:
-            check.verify()
-        destination.write_bytes(payload)
-        return True
-    except Exception as error:
-        print(f"[photo] rejected {source.get('url', '')}: {type(error).__name__}: {error}")
-        return False
+ cursors={cat:0 for cat in CATEGORY_TERMS}; manifest=[]
+ for i,p in enumerate(products,1):
+  cat=category_for(p); pool=successful_by_category[cat]
+  pos=cursors[cat]; raw,src=pool[pos%len(pool)]
+  dest=output/f"{p['id']}.webp"; appdest=target/dest.name
+  write_photo(raw,dest,pos//len(pool)); appdest.write_bytes(dest.read_bytes())
+  cursors[cat]+=1
+  manifest.append({"product_id":str(p["id"]),"product_name":str(p.get("name","")),
+   "category":cat,"file":f"products/{dest.name}","source":src["url"],
+   "commons_title":src.get("title",""),"search_term":src.get("term",""),
+   "fallback_reused":pos>=len(pool)})
+  if i%10==0: print(f"[photos] {i}/240")
+ (ROOT/args.app_assets/"product_photo_sources.json").write_text(
+  json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
+ if len(manifest)!=240: raise RuntimeError(f"Manifest entries: {len(manifest)}")
+ for path in target.glob("*.webp"):
+  if path.stat().st_size<=MIN_BYTES: raise RuntimeError(f"Image too small: {path}")
+  with Image.open(path) as im:
+   if im.format!="WEBP" or im.size!=SIZE: raise RuntimeError(f"Invalid image: {path}")
+ print("[photos] VERIFIED: 240 WebP files, 900x900, >15 KB, manifest valid")
 
-
-def valid_existing_photo(path: Path) -> bool:
-    try:
-        if not path.is_file() or path.stat().st_size <= MIN_BYTES:
-            return False
-        with Image.open(path) as image:
-            return image.format == "WEBP" and image.size == SIZE
-    except Exception:
-        return False
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--output", default="media_pipeline/output")
-    parser.add_argument("--app-assets", default="android_app/assets")
-    args = parser.parse_args()
-
-    state = json.loads(STATE.read_text(encoding="utf-8"))
-    products = state.get("products", [])
-    if len(products) != 240:
-        raise SystemExit(f"Expected exactly 240 products, found {len(products)}")
-
-    output = ROOT / args.output / "images" / "products"
-    target = ROOT / args.app_assets / "products"
-    output.mkdir(parents=True, exist_ok=True)
-    target.mkdir(parents=True, exist_ok=True)
-
-    categories = sorted({category_for(product) for product in products})
-    category_libraries: dict[str, list[dict]] = {}
-    global_candidates: list[dict] = []
-    global_seen: set[str] = set()
-
-    for category in categories:
-        print(f"[commons] searching English terms for category: {category}")
-        found = collect_searches(CATEGORY_TERMS[category], category)
-        category_libraries[category] = found
-        for item in found:
-            if item["url"] not in global_seen:
-                global_seen.add(item["url"])
-                global_candidates.append(item)
-
-    # Global fallback searches run whenever category searches collectively provide no photos.
-    if not global_candidates:
-        print("[commons] category searches were empty; trying global English fallback terms")
-        global_candidates = collect_searches(GLOBAL_TERMS, "global fallback")
-
-    # The global pool is populated only by successful Commons downloads in this run.\n    # Existing files are deliberately not trusted because they may be synthetic legacy renders.\n    global_pool: list[dict] = []\n\n    successful_by_category: dict[str, list[dict]] = {category: [] for category in categories}
-    manifest: list[dict] = []
-    category_cursor = {category: 0 for category in categories}
-    global_cursor = 0
-
-    for index, product in enumerate(products, 1):
-        category = category_for(product)
-        product_id = str(product["id"])
-        destination = output / f"{product_id}.webp"
-        app_destination = target / destination.name
-        candidates = category_libraries.get(category, [])
-        chosen: dict | None = None
-
-        # Try several distinct real Commons photographs before considering reuse.
-        if candidates:
-            start = category_cursor[category] % len(candidates)
-            ordered = candidates[start:] + candidates[:start]
-            category_cursor[category] += 1
-            for source in ordered[:12]:
-                if download_photo(source, destination):
-                    chosen = source
-                    successful_by_category[category].append(
-                        {"path": destination, "source": source}
-                    )
-                    global_pool.append({"path": destination, "source": source})
-                    break
-
-        # Category failure reuses a previously downloaded real photo from that category.
-        reused = False
-        if chosen is None and successful_by_category[category]:
-            item = successful_by_category[category][
-                category_cursor[category] % len(successful_by_category[category])
-            ]
-            destination.write_bytes(item["path"].read_bytes())
-            chosen = item["source"]
-            reused = True
-
-        # If this category never yielded a photo, use a real photo from the global pool.
-        if chosen is None and global_pool:
-            item = global_pool[global_cursor % len(global_pool)]
-            global_cursor += 1
-            destination.write_bytes(item["path"].read_bytes())
-            chosen = item["source"]
-            reused = True
-            print(f"[fallback] {product_id}: reused verified global photograph")
-
-        # Last resort: download from the global Commons search results, never draw an image.
-        if chosen is None and global_candidates:
-            for offset in range(len(global_candidates)):
-                source = global_candidates[(global_cursor + offset) % len(global_candidates)]
-                if download_photo(source, destination):
-                    chosen = source
-                    global_cursor += offset + 1
-                    global_pool.append({"path": destination, "source": source})
-                    reused = False
-                    break
-
-        if chosen is None:
-            raise RuntimeError(
-                f"No real Commons photograph could be obtained for {product_id}. "
-                "All category/global searches and downloads failed; no synthetic fallback was created."
-            )
-
-        if not valid_existing_photo(destination):
-            raise RuntimeError(f"Invalid real product photograph generated: {destination}")
-        app_destination.write_bytes(destination.read_bytes())
-
-        manifest.append({
-            "product_id": product_id,
-            "product_name": str(product.get("name", "")),
-            "category": category,
-            "file": f"products/{destination.name}",
-            "source": chosen["url"],
-            "commons_title": chosen.get("title", ""),
-            "search_term": chosen.get("term", ""),
-            "fallback_reused": reused,
-        })
-        if index % 10 == 0:
-            print(f"[photos] {index}/240 real photographs processed")
-
-    manifest_path = ROOT / args.app_assets / "product_photo_sources.json"
-    manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    if len(manifest) != 240:
-        raise RuntimeError(f"Expected 240 photo manifest entries, found {len(manifest)}")
-    print("[photos] VERIFIED: 240 real 900x900 WebP product images, quality 90")
-
-
-if __name__ == "__main__":
-    main()
+if __name__=="__main__": main()
