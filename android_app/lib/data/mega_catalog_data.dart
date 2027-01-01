@@ -257,3 +257,66 @@ const megaCatalogDepartments = <String>[
   'Eletrônicos & Tech',
   'Casa, Escritório & Utilidades',
 ];
+
+enum MegaCatalogSort { relevance, lowestPrice, highestDiscount, topRated }
+
+/// Busca, departamento, preço, promoção e ordenação em memória.
+List<Product> filterMegaCatalog({
+  String query = '',
+  String? department,
+  double minimumPrice = 0,
+  double maximumPrice = double.infinity,
+  bool promotionsOnly = false,
+  MegaCatalogSort sort = MegaCatalogSort.relevance,
+}) {
+  final normalized = query.trim().toLowerCase();
+  final result = megaCatalogProducts.where((product) {
+    final matchesText = normalized.isEmpty ||
+        product.name.toLowerCase().contains(normalized) ||
+        product.category.toLowerCase().contains(normalized) ||
+        product.description.toLowerCase().contains(normalized);
+    final matchesDepartment = department == null ||
+        department.isEmpty ||
+        product.category == department;
+    final matchesPrice = product.price >= minimumPrice &&
+        product.price <= maximumPrice;
+    final matchesPromotion = !promotionsOnly || product.discountPercent > 0;
+    return matchesText && matchesDepartment && matchesPrice && matchesPromotion;
+  }).toList();
+  switch (sort) {
+    case MegaCatalogSort.lowestPrice:
+      result.sort((a, b) => a.price.compareTo(b.price));
+    case MegaCatalogSort.highestDiscount:
+      result.sort((a, b) => b.discountPercent.compareTo(a.discountPercent));
+    case MegaCatalogSort.topRated:
+      result.sort((a, b) => b.rating.compareTo(a.rating));
+    case MegaCatalogSort.relevance:
+      result.sort((a, b) => b.reviewCount.compareTo(a.reviewCount));
+  }
+  return result;
+}
+
+/// Mantém no máximo dois produtos selecionados para comparação lado a lado.
+List<Product> compareMegaCatalog(Iterable<String> productIds) {
+  final ids = productIds.toSet().take(2).toSet();
+  return megaCatalogProducts.where((product) => ids.contains(product.id)).toList();
+}
+
+/// Sugestões complementares determinísticas para a seção Compre Junto.
+List<Product> megaCatalogComplements(Product product) {
+  final preferred = switch (product.category) {
+    'Suplementos & Vitaminas' => 'Academia & Fitness',
+    'Academia & Fitness' => 'Suplementos & Vitaminas',
+    'Calçados & Tênis' => 'Academia & Fitness',
+    'Moda Masculina & Streetwear' => 'Calçados & Tênis',
+    'Moda Feminina & Casual' => 'Calçados & Tênis',
+    'Infantil & Kids' => 'Casa, Escritório & Utilidades',
+    'Eletrônicos & Tech' => 'Casa, Escritório & Utilidades',
+    _ => 'Eletrônicos & Tech',
+  };
+  return megaCatalogProducts
+      .where((candidate) =>
+          candidate.id != product.id && candidate.category == preferred)
+      .take(2)
+      .toList();
+}
