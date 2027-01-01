@@ -1,13 +1,12 @@
-import 'dart:convert';
 import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
 class OtaRelease {
-  const OtaRelease({required this.tagName, required this.name,
-    required this.apkUrl, required this.publishedAt});
+  const OtaRelease({required this.tagName, required this.name, required this.apkUrl, required this.publishedAt});
   final String tagName;
   final String name;
   final String apkUrl;
@@ -15,10 +14,25 @@ class OtaRelease {
 }
 
 class OtaUpdaterService extends ChangeNotifier {
-  static const releasesUrl =
-      'https://api.github.com/repos/JEFFERSON99151/BUCKTJRA-APP/releases/latest';
+  static const String repository = 'https://api.github.com/repos/JEFFERSON99151/BUCKTJRA-APP';
+  static const String releasesUrl = '$repository/releases/latest';
+  static const String workflowRunsUrl = '$repository/actions/runs?per_page=8';
+  static const Map<String, String> githubHeaders = {
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'BUCKTJRA-App',
+  };
+
+  final Dio _dio = Dio(BaseOptions(
+    connectTimeout: const Duration(seconds: 12),
+    receiveTimeout: const Duration(seconds: 30),
+    headers: githubHeaders,
+  ));
+
   OtaRelease? latestRelease;
+  List<Map<String, dynamic>> workflowRuns = const [];
   bool checking = false;
+  bool loadingRuns = false;
   bool downloading = false;
   double progress = 0;
   String status = 'Aguardando verificação';
@@ -30,37 +44,60 @@ class OtaUpdaterService extends ChangeNotifier {
     status = 'Consultando GitHub Releases...';
     notifyListeners();
     try {
-      final response = await http.get(Uri.parse(releasesUrl),
-        headers: {'Accept': 'application/vnd.github+json'})
-        .timeout(const Duration(seconds: 15));
-      if (response.statusCode != 200) {
-        throw HttpException('GitHub respondeu HTTP ${response.statusCode}.');
-      }
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      final assets = data['assets'] as List<dynamic>? ?? const [];
+      final response = await _dio.get<Object?>(releasesUrl);
+      final data = response.data;
+      if (data is! Map) throw const FormatException('Resposta de release inválida.');
+      final assets = data['assets'];
       Map<String, dynamic>? apk;
-      for (final item in assets) {
-        if (item is Map<String, dynamic> &&
-            (item['name'] as String? ?? '').toLowerCase().endsWith('.apk')) {
-          apk = item;
-          break;
+      if (assets is List) {
+        for (final item in assets) {
+          if (item is Map && (item['name'] as String? ?? '').toLowerCase().endsWith('.apk')) {
+            apk = Map<String, dynamic>.from(item);
+            break;
+          }
         }
       }
-      if (apk == null) throw const HttpException('Release sem arquivo APK.');
+      if (apk == null || apk['browser_download_url'] is! String) {
+        throw const HttpException('Release mais recente sem arquivo APK.');
+      }
       latestRelease = OtaRelease(
         tagName: data['tag_name'] as String? ?? 'sem-tag',
-        name: data['name'] as String? ?? 'BUCKTJRA',
+        name: data['name'] as String? ?? 'BUCKTJRA APP',
         apkUrl: apk['browser_download_url'] as String,
         publishedAt: DateTime.tryParse(data['published_at'] as String? ?? ''),
       );
-      status = 'Release ${latestRelease!.tagName} disponível';
+      status = 'Release \${latestRelease!.tagName} disponível';
       return latestRelease;
+    } on DioException catch (exception) {
+      error = 'GitHub: \${exception.response?.statusCode ?? exception.message}';
+      status = 'Falha ao consultar release';
+      return null;
     } catch (exception) {
       error = exception.toString();
       status = 'Falha ao consultar release';
       return null;
     } finally {
       checking = false;
+      notifyListeners();
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchWorkflowRuns() async {
+    loadingRuns = true;
+    notifyListeners();
+    try {
+      final response = await _dio.get<Object?>(workflowRunsUrl);
+      final data = response.data;
+      final rawRuns = data is Map ? data['workflow_runs'] : null;
+      workflowRuns = rawRuns is List
+          ? rawRuns.whereType<Map>().map(Map<String, dynamic>.from).toList()
+          : const [];
+      return workflowRuns;
+    } catch (exception) {
+      error = exception.toString();
+      return const [];
+    } finally {
+      loadingRuns = false;
       notifyListeners();
     }
   }
@@ -74,43 +111,34 @@ class OtaUpdaterService extends ChangeNotifier {
     status = 'Preparando download...';
     notifyListeners();
     try {
-      final directory = await getExternalStorageDirectory() ??
-          await getApplicationDocumentsDirectory();
-      final file = File('${directory.path}/bucktjra-${release.tagName}.apk');
-      final client = http.Client();
-      try {
-        final response = await client.send(
-          http.Request('GET', Uri.parse(release.apkUrl)),
-        );
-        if (response.statusCode != 200) {
-          throw HttpException('Download respondeu HTTP ${response.statusCode}.');
-        }
-        final total = response.contentLength ?? 0;
-        var received = 0;
-        final sink = file.openWrite();
-        await for (final chunk in response.stream) {
-          sink.add(chunk);
-          received += chunk.length;
+      final directory = await getExternalStorageDirectory() ?? await getApplicationDocumentsDirectory();
+      final safeTag = release.tagName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final file = File('\${directory.path}/bucktjra-$safeTag.apk');
+      await _dio.download(
+        release.apkUrl,
+        file.path,
+        onReceiveProgress: (received, total) {
           if (total > 0) progress = received / total;
           status = total > 0
-              ? 'Baixando ${(progress * 100).toStringAsFixed(0)}%'
-              : 'Baixando ${(received / 1048576).toStringAsFixed(1)} MB';
+              ? 'Baixando \${(progress * 100).toStringAsFixed(0)}%'
+              : 'Baixando \${(received / 1048576).toStringAsFixed(1)} MB';
           notifyListeners();
-        }
-        await sink.flush();
-        await sink.close();
-      } finally {
-        client.close();
-      }
-      if (await file.length() == 0) {
+        },
+        options: Options(
+          headers: const {'User-Agent': 'BUCKTJRA-App'},
+          responseType: ResponseType.bytes,
+          followRedirects: true,
+          validateStatus: (code) => code != null && code >= 200 && code < 300,
+        ),
+      );
+      if (!await file.exists() || await file.length() == 0) {
         throw const FileSystemException('O APK baixado está vazio.');
       }
       status = 'Abrindo instalador Android...';
       notifyListeners();
-      final result = await OpenFilex.open(file.path,
-        type: 'application/vnd.android.package-archive');
+      final result = await OpenFilex.open(file.path, type: 'application/vnd.android.package-archive');
       if (result.type != ResultType.done) {
-        throw FileSystemException('Falha ao abrir instalador: ${result.message}');
+        throw FileSystemException('Falha ao abrir instalador: \${result.message}');
       }
       status = 'Instalador aberto. Confirme no Android.';
       return file.path;
@@ -122,5 +150,11 @@ class OtaUpdaterService extends ChangeNotifier {
       downloading = false;
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    _dio.close(force: true);
+    super.dispose();
   }
 }
