@@ -10,6 +10,7 @@ import '../models/product.dart';
 import '../../features/storefront/data/catalog.dart';
 import '../../services/local_orders_service.dart';
 import '../../services/hot_ui_service.dart';
+import '../../services/store_sync_service.dart';
 
 final storeProvider = ChangeNotifierProvider<StoreController>((ref) => StoreController());
 
@@ -222,7 +223,23 @@ class StoreController extends ChangeNotifier {
     double? longitude,
   }) async {
     if (cart.isEmpty || address.trim().isEmpty) return null;
-    final id = 'BJR-${DateTime.now().millisecondsSinceEpoch}';
+    final remoteOrder = StoreSyncService.instance.hasTransactionalApi
+        ? await StoreSyncService.instance.checkout(
+            customerName: profileName.trim().isEmpty ? 'Cliente BUCKTJRA' : profileName.trim(),
+            address: address.trim(),
+            paymentMethod: paymentMethod,
+            items: cart.values.map((line) => {
+              'product_id': line.product.id,
+              'quantity': line.quantity,
+              'variant': line.variant,
+            }).toList(),
+            coupon: coupon,
+            shipping: shipping,
+            deliveryNote: deliveryNote,
+          )
+        : null;
+    if (remoteOrder != null) await _hotUi.synchronize();
+    final id = remoteOrder?['order_id'] as String? ?? 'BJR-${DateTime.now().millisecondsSinceEpoch}';
     final lines = cart.values.map((line) => LocalOrderItem(
       productId: line.product.id,
       name: line.product.name,
@@ -247,15 +264,17 @@ class StoreController extends ChangeNotifier {
       latitude: latitude,
       longitude: longitude,
       items: lines,
-      subtotal: subtotal,
-      shipping: shipping,
-      discount: discount,
-      total: total,
-      status: paymentMethod == 'PIX'
-          ? 'Aguardando pagamento PIX (demonstração)'
-          : paymentMethod == 'Boleto'
-              ? 'Aguardando pagamento Boleto (demonstração)'
-              : 'Pedido local registrado',
+      subtotal: (remoteOrder?['subtotal'] as num?)?.toDouble() ?? subtotal,
+      shipping: (remoteOrder?['shipping'] as num?)?.toDouble() ?? shipping,
+      discount: (remoteOrder?['discount'] as num?)?.toDouble() ?? discount,
+      total: (remoteOrder?['total'] as num?)?.toDouble() ?? total,
+      status: remoteOrder == null
+          ? paymentMethod == 'PIX'
+              ? 'Aguardando pagamento PIX (demonstração)'
+              : paymentMethod == 'Boleto'
+                  ? 'Aguardando pagamento Boleto (demonstração)'
+                  : 'Pedido local registrado'
+          : 'Pedido recebido • rastreio ${remoteOrder['tracking_code'] ?? 'pendente'}',
       pixPayload: paymentMethod == 'PIX' ? LocalOrdersService.buildPixPayload(
         amount: total,
         txid: id.replaceAll('-', ''),
