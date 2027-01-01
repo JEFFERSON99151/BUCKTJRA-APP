@@ -182,13 +182,7 @@ def main() -> None:
         print("[commons] category searches were empty; trying global English fallback terms")
         global_candidates = collect_searches(GLOBAL_TERMS, "global fallback")
 
-    # Include only known-valid existing WebP assets in the reusable pool.
-    global_pool: list[dict] = []
-    for path in sorted(target.glob("*.webp")):
-        if valid_existing_photo(path):
-            global_pool.append({"path": path, "source": {"url": "existing-verified-photo", "title": path.name}})
-
-    successful_by_category: dict[str, list[dict]] = {category: [] for category in categories}
+    # The global pool is populated only by successful Commons downloads in this run.\n    # Existing files are deliberately not trusted because they may be synthetic legacy renders.\n    global_pool: list[dict] = []\n\n    successful_by_category: dict[str, list[dict]] = {category: [] for category in categories}
     manifest: list[dict] = []
     category_cursor = {category: 0 for category in categories}
     global_cursor = 0
