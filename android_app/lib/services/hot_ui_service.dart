@@ -11,6 +11,8 @@ class HotUiConfig {
     this.bannerTitle = '',
     this.bannerSubtitle = '',
     this.discountPercent = 0,
+    this.maintenanceMode = false,
+    this.freeShipping = false,
   });
 
   final String accentHex;
@@ -18,6 +20,8 @@ class HotUiConfig {
   final String bannerTitle;
   final String bannerSubtitle;
   final int discountPercent;
+  final bool maintenanceMode;
+  final bool freeShipping;
 
   Color get accentColor {
     final value = int.tryParse(accentHex.replaceFirst('#', ''), radix: 16);
@@ -34,6 +38,8 @@ class HotUiConfig {
       bannerTitle: (json['promo_banner_title'] as String? ?? '').trim(),
       bannerSubtitle: (json['promo_banner_subtitle'] as String? ?? '').trim(),
       discountPercent: discount is num ? discount.toInt().clamp(0, 90).toInt() : 0,
+      maintenanceMode: json['maintenance_mode'] == true,
+      freeShipping: json['flash_free_shipping'] == true,
     );
   }
 
@@ -43,10 +49,16 @@ class HotUiConfig {
     'promo_banner_title': bannerTitle,
     'promo_banner_subtitle': bannerSubtitle,
     'flash_discount_percent': discountPercent,
+    'maintenance_mode': maintenanceMode,
+    'flash_free_shipping': freeShipping,
   };
 }
 
 class HotUiService extends ChangeNotifier {
+  HotUiService._();
+  static final HotUiService _instance = HotUiService._();
+  factory HotUiService() => _instance;
+
   static const String configUrl =
       'https://raw.githubusercontent.com/JEFFERSON99151/BUCKTJRA-APP/main/live_config.json';
   static const String _cacheKey = 'bucktjra_hot_ui_config_v1';
@@ -64,6 +76,36 @@ class HotUiService extends ChangeNotifier {
   HotUiConfig get config => _config;
   bool get isSyncing => _syncing;
   String? get lastError => _lastError;
+
+  Future<void> applyLocal(HotUiConfig next) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(_cacheKey, jsonEncode(next.toJson()));
+    _config = next;
+    _lastError = null;
+    notifyListeners();
+  }
+
+  Future<bool> publish(HotUiConfig next, String token) async {
+    await applyLocal(next);
+    final auth = <String, String>{'Authorization': 'Bearer $token', 'Accept': 'application/vnd.github+json'};
+    try {
+      final endpoint = 'https://api.github.com/repos/JEFFERSON99151/BUCKTJRA-APP/contents/live_config.json';
+      final current = await _dio.get<Map<String, dynamic>>(endpoint, options: Options(headers: auth));
+      final sha = current.data?['sha'] as String?;
+      if (sha == null) throw const FormatException('SHA do live_config.json não retornado.');
+      final body = <String, dynamic>{
+        'message': 'chore(store): publish Overlord live configuration',
+        'content': base64Encode(utf8.encode(const JsonEncoder.withIndent('  ').convert(next.toJson()))),
+        'sha': sha,
+      };
+      await _dio.put<Object?>(endpoint, data: body, options: Options(headers: auth));
+      return true;
+    } catch (exception) {
+      _lastError = 'Configuração salva localmente; publicação remota falhou: $exception';
+      notifyListeners();
+      return false;
+    }
+  }
 
   Future<void> initialize() async {
     final preferences = await SharedPreferences.getInstance();
@@ -106,7 +148,6 @@ class HotUiService extends ChangeNotifier {
 
   @override
   void dispose() {
-    _dio.close(force: true);
-    super.dispose();
+    // Shared singleton lives for the lifetime of the app.
   }
 }
