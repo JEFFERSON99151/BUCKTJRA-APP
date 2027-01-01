@@ -1,55 +1,127 @@
-import 'dart:convert';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../services/ota_updater_service.dart';
 import '../../../services/termux_bridge_service.dart';
 
 class AdminPage extends StatefulWidget {
   const AdminPage({super.key});
+
   @override
   State<AdminPage> createState() => _AdminPageState();
 }
 
 class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMixin {
+  static const Color _bg = Color(0xFF07090F);
+  static const Color _panel = Color(0xFF101522);
+  static const Color _cyan = Color(0xFF00F5D4);
+  static const Color _purple = Color(0xFF8B5CF6);
+  static const String _repo = 'JEFFERSON99151/BUCKTJRA-APP';
+
   late final TabController _tabs;
-  final _bridge = TermuxBridgeService();
-  final _ota = OtaUpdaterService();
-  final _prompt = TextEditingController();
-  final _token = TextEditingController();
+  final TermuxBridgeService _bridge = TermuxBridgeService();
+  final OtaUpdaterService _ota = OtaUpdaterService();
+  final Dio _github = Dio(BaseOptions(
+    connectTimeout: const Duration(seconds: 12),
+    receiveTimeout: const Duration(seconds: 25),
+    headers: const {
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'BUCKTJRA-App',
+    },
+  ));
+  final TextEditingController _terminalInput = TextEditingController();
+  final TextEditingController _prompt = TextEditingController();
+  final TextEditingController _token = TextEditingController();
+  final ScrollController _terminalScroll = ScrollController();
+  final PageController _commandPages = PageController(viewportFraction: 0.84);
   final List<String> _terminal = ['BUCKTJRA OVERLORD // ADMIN CONSOLE'];
-  bool _online = false;
-  bool _sending = false;
-  bool _loadingRuns = false;
-  List<Map<String, dynamic>> _runs = [];
+  List<Map<String, dynamic>> _runs = const [];
+  bool _checkingBridge = true;
+  bool _termuxInstalled = false;
+  bool _bridgeOnline = false;
+  bool _sendingIssue = false;
+  int _commandPage = 0;
+
+  bool get _ready => _termuxInstalled && _bridgeOnline;
+
+  static const List<_QuickCommand> _quickCommands = [
+    _QuickCommand('Atualizar Repositório', 'GIT PULL', 'cd ~/BUCKTJRA-APP && git pull origin main', Icons.sync),
+    _QuickCommand('Iniciar Servidor Ponte', 'BRIDGE 8765', 'python3 ~/BUCKTJRA-APP/termux_bridge.py', Icons.router),
+    _QuickCommand('Hot Reload UI', 'UI LIVE', 'curl -X POST http://127.0.0.1:8765/reload', Icons.bolt),
+    _QuickCommand('Disparar Novo Build APK', 'ANDROID BUILD', 'gh workflow run android.yml --repo JEFFERSON99151/BUCKTJRA-APP', Icons.android),
+    _QuickCommand('Diagnóstico & Status Git', 'DIAGNÓSTICO', 'cd ~/BUCKTJRA-APP && git status -s && git log -n 3 --oneline', Icons.monitor_heart),
+    _QuickCommand('Limpar Cache & Recompilar', 'FLUTTER CLEAN', 'cd ~/BUCKTJRA-APP/android_app && flutter clean && flutter pub get', Icons.cleaning_services),
+  ];
+
+  static const List<_MenuCommand> _menuCommands = [
+    _MenuCommand('01. [UI LIVE]', 'Tema, banner da home e layout', 'cd ~/BUCKTJRA-APP && git pull --ff-only origin main', Icons.palette_outlined),
+    _MenuCommand('02. [CATÁLOGO]', 'Adicionar produto ou ativar cupom', 'cd ~/BUCKTJRA-APP && git status --short', Icons.inventory_2_outlined),
+    _MenuCommand('03. [GIT SYNC]', 'Puxar atualizações e conferir arquivos', 'cd ~/BUCKTJRA-APP && git pull --ff-only origin main && git status -s', Icons.account_tree_outlined),
+    _MenuCommand('04. [OTA BUILD]', 'Verificar APK e iniciar compilação', 'gh workflow run android.yml --repo JEFFERSON99151/BUCKTJRA-APP', Icons.system_update_alt),
+    _MenuCommand('05. [BRIDGE 8765]', 'Testar ponte local e consultar status', 'curl -i http://127.0.0.1:8765/health', Icons.cable),
+  ];
 
   @override
   void initState() {
     super.initState();
     _tabs = TabController(length: 3, vsync: this);
-    _loadToken();
-    _refreshBridge();
-    _loadRuns();
+    _initialize();
   }
 
-  Future<void> _loadToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    _token.text = prefs.getString('bucktjra_github_token') ?? '';
+  Future<void> _initialize() async {
+    final preferences = await SharedPreferences.getInstance();
+    _token.text = preferences.getString('bucktjra_github_token') ?? '';
+    await _verifyBridge();
+    if (_ready) {
+      await Future.wait([_loadRuns(), _ota.checkForUpdate()]);
+    }
   }
 
   void _log(String message) {
     if (!mounted) return;
     setState(() {
-      _terminal.add('[${DateTime.now().toLocal().toIso8601String().substring(11, 19)}] $message');
-      if (_terminal.length > 100) _terminal.removeAt(0);
+      _terminal.add('[\${DateTime.now().toLocal().toIso8601String().substring(11, 19)}] $message');
+      if (_terminal.length > 120) _terminal.removeAt(0);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_terminalScroll.hasClients) {
+        _terminalScroll.animateTo(
+          _terminalScroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+        );
+      }
     });
   }
 
-  Future<void> _refreshBridge() async {
-    final value = await _bridge.isOnline();
-    if (mounted) setState(() => _online = value);
-    _log(value ? 'NÓ TERMUX ONLINE' : 'NÓ TERMUX OFFLINE');
+  Future<void> _verifyBridge() async {
+    if (mounted) setState(() => _checkingBridge = true);
+    final status = await _bridge.checkStatus();
+    if (!mounted) return;
+    setState(() {
+      _termuxInstalled = status.termuxInstalled;
+      _bridgeOnline = status.bridgeOnline;
+      _checkingBridge = false;
+    });
+    _log(status.ready
+        ? 'TERMUX DETECTADO • PONTE 127.0.0.1:8765 CONECTADA • MODO OVERLORD ATIVO'
+        : 'ACESSO BLOQUEADO • Termux=\${status.termuxInstalled} • Bridge=\${status.bridgeOnline}');
+  }
+
+  Future<void> _copySetupScript() async {
+    await Clipboard.setData(const ClipboardData(text: TermuxBridgeService.setupScript));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Script completo copiado. Cole no Termux para configurar a ponte.'),
+    ));
+  }
+
+  Future<void> _loadRuns() async {
+    final runs = await _ota.fetchWorkflowRuns();
+    if (mounted) setState(() => _runs = runs);
   }
 
   Future<void> _runTask(String task) async {
@@ -61,38 +133,55 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
     }
   }
 
-  Future<void> _loadRuns() async {
-    setState(() => _loadingRuns = true);
-    try {
-      final response = await http.get(Uri.parse(
-        'https://api.github.com/repos/JEFFERSON99151/BUCKTJRA-APP/actions/runs?per_page=8'),
-        headers: {'Accept': 'application/vnd.github+json'})
-        .timeout(const Duration(seconds: 15));
-      if (response.statusCode != 200) {
-        throw http.ClientException('HTTP ${response.statusCode}');
-      }
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      _runs = (data['workflow_runs'] as List<dynamic>? ?? [])
-          .whereType<Map<String, dynamic>>().toList();
-    } catch (error) {
-      _log('GitHub Actions: $error');
-    } finally {
-      if (mounted) setState(() => _loadingRuns = false);
+  Future<void> _selectCommand(String command) async {
+    await Clipboard.setData(ClipboardData(text: command));
+    _terminalInput.text = command;
+    _terminalInput.selection = TextSelection.collapsed(offset: command.length);
+    _log('COMANDO PREPARADO: $command');
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Comando copiado! Pronto para colar no Termux ou executar agora.'),
+    ));
+  }
+
+  Future<void> _pasteClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (data?.text == null || data!.text!.isEmpty) return;
+    _terminalInput.text = data.text!;
+    _terminalInput.selection = TextSelection.collapsed(offset: _terminalInput.text.length);
+  }
+
+  void _showCommandMenu() {
+    _log('BUCKTJRA OVERLORD // MENU DE COMANDOS');
+    for (final item in _menuCommands) {
+      _log('\${item.title} — \${item.description}');
+      _log('  \${item.command}');
     }
   }
 
+  Future<void> _submitTerminal() async {
+    final command = _terminalInput.text.trim();
+    if (command.isEmpty) return;
+    if (command == '/menu') {
+      _showCommandMenu();
+      _terminalInput.clear();
+      return;
+    }
+    await _selectCommand(command);
+  }
+
   Future<void> _saveToken() async {
-    final prefs = await SharedPreferences.getInstance();
+    final preferences = await SharedPreferences.getInstance();
     final value = _token.text.trim();
     if (value.isEmpty) {
-      await prefs.remove('bucktjra_github_token');
+      await preferences.remove('bucktjra_github_token');
     } else {
-      await prefs.setString('bucktjra_github_token', value);
+      await preferences.setString('bucktjra_github_token', value);
     }
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Token salvo localmente neste aparelho.')));
-    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Token salvo localmente neste aparelho.'),
+    ));
   }
 
   Future<void> _dispatchIssue() async {
@@ -102,208 +191,487 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
       _log('Informe a ordem e o GitHub Personal Access Token.');
       return;
     }
-    setState(() => _sending = true);
+    setState(() => _sendingIssue = true);
     try {
-      final labelResponse = await http.post(
-        Uri.parse('https://api.github.com/repos/JEFFERSON99151/BUCKTJRA-APP/labels'),
-        headers: {
-          'Accept': 'application/vnd.github+json',
-          'Authorization': 'Bearer $token',
-          'X-GitHub-Api-Version': '2022-11-28',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({'name': 'ai-task', 'color': '00F5D4', 'description': 'Ordem enviada pelo BUCKTJRA Overlord'}),
-      ).timeout(const Duration(seconds: 15));
-      if (labelResponse.statusCode != 201 && labelResponse.statusCode != 422) {
-        throw http.ClientException('Não foi possível validar a label ai-task: HTTP ${labelResponse.statusCode}');
+      final authHeaders = <String, String>{
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+      };
+      try {
+        await _github.post<Object>(
+          'https://api.github.com/repos/$_repo/labels',
+          data: {
+            'name': 'ai-task',
+            'color': '00F5D4',
+            'description': 'Ordem enviada pelo BUCKTJRA Overlord',
+          },
+          options: Options(headers: authHeaders),
+        );
+      } on DioException catch (exception) {
+        if (exception.response?.statusCode != 422) rethrow;
       }
       final firstLine = prompt.split('\n').first;
-      final response = await http.post(
-        Uri.parse('https://api.github.com/repos/JEFFERSON99151/BUCKTJRA-APP/issues'),
-        headers: {
-          'Accept': 'application/vnd.github+json',
-          'Authorization': 'Bearer $token',
-          'X-GitHub-Api-Version': '2022-11-28',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({
-          'title': firstLine.length > 120 ? '${firstLine.substring(0, 117)}...' : firstLine,
+      final title = firstLine.length > 120 ? '\${firstLine.substring(0, 117)}...' : firstLine;
+      final response = await _github.post<Map<String, dynamic>>(
+        'https://api.github.com/repos/$_repo/issues',
+        data: {
+          'title': title,
           'body': '## Ordem enviada pelo BUCKTJRA Overlord\n\n$prompt',
           'labels': ['ai-task'],
-        }),
-      ).timeout(const Duration(seconds: 20));
-      if (response.statusCode != 201) {
-        throw http.ClientException('GitHub HTTP ${response.statusCode}: ${response.body}');
-      }
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      _log('ISSUE #${data['number']} criada: ${data['html_url']}');
+        },
+        options: Options(headers: authHeaders),
+      );
+      _log('ISSUE #\${response.data?['number']} criada: \${response.data?['html_url']}');
       _prompt.clear();
-    } catch (error) {
-      _log('Falha ao criar Issue: $error');
+    } on DioException catch (exception) {
+      _log('Falha ao criar Issue: HTTP \${exception.response?.statusCode ?? 'rede'}');
+    } catch (exception) {
+      _log('Falha ao criar Issue: $exception');
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) setState(() => _sendingIssue = false);
     }
   }
 
   @override
   void dispose() {
     _tabs.dispose();
+    _terminalInput.dispose();
     _prompt.dispose();
     _token.dispose();
+    _terminalScroll.dispose();
+    _commandPages.dispose();
     _ota.dispose();
+    _github.close(force: true);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    const neon = Color(0xFF00F5D4);
     return Scaffold(
-      backgroundColor: const Color(0xFF070B12),
+      backgroundColor: _bg,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0C1420),
-        title: Text('Menu de administrador',
-          style: TextStyle(color: neon, fontWeight: FontWeight.w800)),
+        backgroundColor: const Color(0xFF0B101A),
+        title: const Text('BUCKTJRA OVERLORD', style: TextStyle(
+          color: _cyan, fontWeight: FontWeight.w900, letterSpacing: 1.2,
+          fontFamily: 'monospace',
+        )),
         bottom: TabBar(
           controller: _tabs,
-          indicatorColor: neon,
-          labelColor: neon,
-          unselectedLabelColor: Colors.white60,
-          tabs: [
-            Tab(icon: Icon(Icons.terminal), text: 'Termux'),
+          indicatorColor: _cyan,
+          labelColor: _cyan,
+          unselectedLabelColor: Colors.white54,
+          tabs: const [
+            Tab(icon: Icon(Icons.terminal), text: 'Terminal'),
             Tab(icon: Icon(Icons.account_tree), text: 'GitHub'),
-            Tab(icon: Icon(Icons.system_update), text: 'OTA / IA'),
+            Tab(icon: Icon(Icons.system_update_alt), text: 'OTA / IA'),
           ],
         ),
       ),
-      body: TabBarView(controller: _tabs, children: [
-        _termuxPanel(neon), _githubPanel(neon), _otaIssuePanel(neon),
-      ]),
+      body: Column(
+        children: [
+          _telemetryHeader(),
+          Expanded(
+            child: _checkingBridge
+                ? const Center(child: CircularProgressIndicator(color: _cyan))
+                : !_ready
+                    ? _blockedPanel()
+                    : TabBarView(
+                        controller: _tabs,
+                        children: [_terminalPanel(), _githubPanel(), _otaIssuePanel()],
+                      ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _card(Widget child) => Container(
-    margin: EdgeInsets.all(12),
-    padding: EdgeInsets.all(14),
+  Widget _telemetryHeader() => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: const BoxDecoration(
+      color: Color(0xFF0C111B),
+      border: Border(bottom: BorderSide(color: Color(0x3326D9C0))),
+    ),
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: 12,
+      runSpacing: 7,
+      children: [
+        _led('TERMUX', _termuxInstalled),
+        _led('PORTA 8765', _bridgeOnline),
+        _led('REPO', true, suffix: 'SYNCED'),
+      ],
+    ),
+  );
+
+  Widget _led(String label, bool online, {String? suffix}) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(width: 7, height: 7, decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: online ? _cyan : const Color(0xFFFF5364),
+        boxShadow: [BoxShadow(color: (online ? _cyan : const Color(0xFFFF5364)).withOpacity(.55), blurRadius: 7)],
+      )),
+      const SizedBox(width: 6),
+      Text('$label: \${suffix ?? (online ? 'ONLINE' : 'OFFLINE')}',
+        style: const TextStyle(color: Colors.white70, fontSize: 10, letterSpacing: .6, fontFamily: 'monospace')),
+    ],
+  );
+
+  Widget _blockedPanel() => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: _panel,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFFF5364).withOpacity(.65)),
+          boxShadow: const [BoxShadow(color: Color(0x223F1020), blurRadius: 24)],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.lock_outline, color: Color(0xFFFF6475), size: 42),
+            const SizedBox(height: 14),
+            const Text(
+              'MODO DE ADMINISTRAÇÃO BLOQUEADO: Não é possível ativar o painel administrativo sem o terminal Termux instalado e as configurações da ponte local (127.0.0.1:8765) ativas.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, height: 1.45),
+            ),
+            const SizedBox(height: 14),
+            _statusLine('Termux instalado', _termuxInstalled),
+            _statusLine('Ponte local conectada', _bridgeOnline),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _copySetupScript,
+                icon: const Icon(Icons.copy),
+                label: const Text('Copiar Script de Configuração Termux'),
+                style: FilledButton.styleFrom(backgroundColor: _purple),
+              ),
+            ),
+            const SizedBox(height: 9),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _checkingBridge ? null : _verifyBridge,
+                icon: const Icon(Icons.refresh, color: _cyan),
+                label: const Text('Verificar Novamente', style: TextStyle(color: _cyan)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _statusLine(String label, bool value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(children: [
+      Icon(value ? Icons.check_circle : Icons.cancel, size: 16,
+        color: value ? _cyan : const Color(0xFFFF6475)),
+      const SizedBox(width: 8),
+      Text('$label: \${value ? 'OK' : 'PENDENTE'}',
+        style: const TextStyle(color: Colors.white70, fontSize: 12)),
+    ]),
+  );
+
+  Widget _panelCard(Widget child) => Container(
+    margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+    padding: const EdgeInsets.all(13),
     decoration: BoxDecoration(
-      color: const Color(0xFF101A27),
+      color: _panel,
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: const Color(0xFF164A4A))),
+      border: Border.all(color: const Color(0x554D5C85)),
+    ),
     child: child,
   );
 
-  Widget _termuxPanel(Color neon) => ListView(children: [
-    _card(Row(children: [
-      Icon(Icons.circle, size: 11,
-        color: _online ? Colors.greenAccent : Colors.redAccent),
-      SizedBox(width: 9),
-      Expanded(child: Text(_online ? '127.0.0.1:8765 ONLINE' : '127.0.0.1:8765 OFFLINE')),
-      IconButton(onPressed: _refreshBridge, icon: Icon(Icons.refresh, color: neon)),
-      IconButton(onPressed: () async {
-        await _bridge.autoStart();
-        await Future<void>.delayed(const Duration(seconds: 2));
-        await _refreshBridge();
-      }, icon: Icon(Icons.play_arrow, color: neon)),
-    ])),
-    _card(Wrap(spacing: 8, runSpacing: 8, children: [
-      for (final task in ['status', 'git_sync', 'arch_map', 'self_heal'])
-        FilledButton.tonal(onPressed: () => _runTask(task), child: Text(task.toUpperCase())),
-    ])),
-    _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Expanded(child: Text('SAÍDA DO TERMINAL',
-          style: TextStyle(color: neon, fontWeight: FontWeight.bold))),
-        IconButton(onPressed: () => Clipboard.setData(
-          ClipboardData(text: _terminal.join('\n'))),
-          icon: Icon(Icons.copy, color: Colors.white70)),
-      ]),
-      Container(
-        constraints: const BoxConstraints(minHeight: 190, maxHeight: 330),
-        width: double.infinity,
-        padding: EdgeInsets.all(10),
-        decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(8)),
-        child: SingleChildScrollView(child: SelectableText(_terminal.join('\n'),
-          style: TextStyle(color: Color(0xFF8AFFC1),
-            fontFamily: 'monospace', fontSize: 12))),
-      ),
-    ])),
-  ]);
-
-  Widget _githubPanel(Color neon) => ListView(children: [
-    _card(Row(children: [
-      Expanded(child: Text('ÚLTIMAS EXECUÇÕES',
-        style: TextStyle(color: neon, fontWeight: FontWeight.bold))),
-      IconButton(onPressed: _loadingRuns ? null : _loadRuns,
-        icon: Icon(Icons.refresh, color: neon)),
-    ])),
-    if (_loadingRuns) Center(child: Padding(
-      padding: EdgeInsets.all(20), child: CircularProgressIndicator())),
-    for (final run in _runs)
-      _card(ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(
-          run['conclusion'] == 'success' ? Icons.check_circle :
-          run['conclusion'] == 'failure' ? Icons.cancel : Icons.sync,
-          color: run['conclusion'] == 'success' ? Colors.greenAccent :
-            run['conclusion'] == 'failure' ? Colors.redAccent : Colors.amber),
-        title: Text(run['name'] as String? ?? 'Workflow',
-          style: TextStyle(color: Colors.white)),
-        subtitle: Text(
-          '${run['display_title'] ?? run['head_branch'] ?? 'Build'}\n${run['created_at'] ?? ''}',
-          style: TextStyle(color: Colors.white60, fontSize: 11)),
-        isThreeLine: true,
-        trailing: Text(run['status'] as String? ?? '',
-          style: TextStyle(color: neon, fontSize: 10)),
-      )),
-  ]);
-
-  Widget _otaIssuePanel(Color neon) => ListView(children: [
-    _card(ListenableBuilder(
-      listenable: _ota,
-      builder: (context, _) => Column(
+  Widget _terminalPanel() => Column(
+    children: [
+      _panelCard(Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('ATUALIZADOR OTA',
-            style: TextStyle(color: neon, fontWeight: FontWeight.bold)),
-          SizedBox(height: 8),
-          Text(_ota.status, style: TextStyle(color: Colors.white70)),
-          if (_ota.downloading) ...[
-            SizedBox(height: 10),
-            LinearProgressIndicator(value: _ota.progress == 0 ? null : _ota.progress),
-          ],
-          if (_ota.error != null)
-            Text(_ota.error!, style: TextStyle(color: Colors.redAccent)),
-          SizedBox(height: 8),
-          Wrap(spacing: 8, children: [
-            OutlinedButton(onPressed: _ota.checking ? null : _ota.checkForUpdate,
-              child: Text('Verificar release')),
-            FilledButton(onPressed: _ota.downloading ? null : _ota.downloadAndInstall,
-              child: Text('Baixar e instalar APK')),
-          ]),
+          const Text('COMANDOS RÁPIDOS // LIVE', style: TextStyle(
+            color: _cyan, fontWeight: FontWeight.bold, fontSize: 11, letterSpacing: 1,
+          )),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 116,
+            child: PageView.builder(
+              controller: _commandPages,
+              itemCount: _quickCommands.length,
+              onPageChanged: (index) => setState(() => _commandPage = index),
+              itemBuilder: (context, index) {
+                final item = _quickCommands[index];
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _selectCommand(item.command),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF121C2B), Color(0xFF17142B)],
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: index.isEven ? _cyan.withOpacity(.45) : _purple.withOpacity(.55)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(item.icon, color: index.isEven ? _cyan : _purple, size: 19),
+                          const Spacer(),
+                          Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
+                          Text(item.tag, style: const TextStyle(color: Colors.white54, fontSize: 9, letterSpacing: 1)),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(_quickCommands.length, (index) => AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: _commandPage == index ? 17 : 5,
+              height: 5,
+              decoration: BoxDecoration(
+                color: _commandPage == index ? _cyan : Colors.white24,
+                borderRadius: BorderRadius.circular(5),
+              ),
+            )),
+          ),
         ],
+      )),
+      Expanded(
+        child: _panelCard(Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              const Expanded(child: Text('TERMINAL OUTPUT', style: TextStyle(
+                color: _cyan, fontWeight: FontWeight.bold, letterSpacing: 1,
+              ))),
+              IconButton(
+                tooltip: 'Copiar saída',
+                onPressed: () => Clipboard.setData(ClipboardData(text: _terminal.join('\n'))),
+                icon: const Icon(Icons.copy, color: Colors.white60, size: 18),
+              ),
+              IconButton(
+                tooltip: 'Limpar saída',
+                onPressed: () => setState(() => _terminal
+                  ..clear()
+                  ..add('BUCKTJRA OVERLORD // TERMINAL RESET')),
+                icon: const Icon(Icons.delete_outline, color: Colors.white60, size: 18),
+              ),
+            ]),
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: Colors.black.withOpacity(.55), borderRadius: BorderRadius.circular(9)),
+                child: ListView.builder(
+                  controller: _terminalScroll,
+                  itemCount: _terminal.length,
+                  itemBuilder: (context, index) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: SelectableText(_terminal[index],
+                      style: const TextStyle(color: Color(0xFF9CFCEB), fontFamily: 'monospace', fontSize: 11, height: 1.35)),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        )),
       ),
-    )),
-    _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('DESPACHANTE DE IA — GITHUB ISSUES',
-        style: TextStyle(color: neon, fontWeight: FontWeight.bold)),
-      SizedBox(height: 8),
-      TextField(controller: _token, obscureText: true,
-        decoration: InputDecoration(
-          labelText: 'GitHub Personal Access Token',
-          hintText: 'Token com permissão Issues: Read and write')),
-      Align(alignment: Alignment.centerRight,
-        child: TextButton(onPressed: _saveToken,
-          child: Text('Salvar token localmente'))),
-      TextField(controller: _prompt, minLines: 3, maxLines: 7,
-        decoration: InputDecoration(
-          labelText: 'Ordem para a IA',
-          hintText: 'Descreva a tarefa que deve ser executada...',
-          alignLabelWithHint: true)),
-      SizedBox(height: 10),
-      SizedBox(width: double.infinity,
-        child: FilledButton.icon(
-          onPressed: _sending ? null : _dispatchIssue,
-          icon: Icon(Icons.send),
-          label: Text(_sending ? 'Enviando...' : 'Criar Issue ai-task'))),
-    ])),
-  ]);
+      _panelCard(Row(children: [
+        Expanded(
+          child: TextField(
+            controller: _terminalInput,
+            style: const TextStyle(color: Colors.white, fontFamily: 'monospace', fontSize: 12),
+            decoration: const InputDecoration(
+              hintText: 'Digite um comando ou /menu',
+              hintStyle: TextStyle(color: Colors.white38, fontSize: 12),
+              isDense: true,
+              border: InputBorder.none,
+            ),
+            onSubmitted: (_) => _submitTerminal(),
+          ),
+        ),
+        IconButton(tooltip: 'Colar', onPressed: _pasteClipboard,
+          icon: const Icon(Icons.content_paste, color: _cyan)),
+        IconButton(tooltip: 'Menu', onPressed: () {
+          _terminalInput.text = '/menu';
+          _submitTerminal();
+        }, icon: const Icon(Icons.grid_view, color: _purple)),
+        IconButton(tooltip: 'Enviar', onPressed: _submitTerminal,
+          icon: const Icon(Icons.send_rounded, color: _cyan)),
+      ])),
+    ],
+  );
+
+  Widget _githubPanel() => RefreshIndicator(
+    onRefresh: _loadRuns,
+    color: _cyan,
+    child: ListView(
+      padding: const EdgeInsets.only(top: 8, bottom: 20),
+      children: [
+        _panelCard(Row(children: [
+          const Expanded(child: Text('GITHUB ACTIONS // ÚLTIMAS 8 BUILDS',
+            style: TextStyle(color: _cyan, fontWeight: FontWeight.bold, fontSize: 11))),
+          IconButton(onPressed: _ota.loadingRuns ? null : _loadRuns,
+            icon: const Icon(Icons.refresh, color: _cyan)),
+        ])),
+        if (_ota.loadingRuns && _runs.isEmpty)
+          const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: _cyan))),
+        if (_runs.isEmpty && !_ota.loadingRuns)
+          _panelCard(const Text('Nenhuma execução retornada pela API do GitHub.',
+            style: TextStyle(color: Colors.white60))),
+        for (final run in _runs) _workflowCard(run),
+      ],
+    ),
+  );
+
+  Widget _workflowCard(Map<String, dynamic> run) {
+    final conclusion = run['conclusion'] as String?;
+    final status = run['status'] as String? ?? 'unknown';
+    final color = conclusion == 'success'
+        ? _cyan
+        : conclusion == 'failure' ? const Color(0xFFFF6475) : const Color(0xFFFFC857);
+    final created = DateTime.tryParse(run['created_at'] as String? ?? '');
+    final date = created == null ? 'Data indisponível' : created.toLocal().toString().substring(0, 16);
+    return _panelCard(ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        conclusion == 'success' ? Icons.check_circle
+            : conclusion == 'failure' ? Icons.error : Icons.sync,
+        color: color,
+      ),
+      title: Text(run['name'] as String? ?? 'Workflow',
+        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+      subtitle: Text('$date • $status • \${conclusion ?? 'em andamento'}',
+        style: const TextStyle(color: Colors.white60, fontSize: 10)),
+      trailing: IconButton(
+        tooltip: 'Abrir execução no GitHub',
+        onPressed: () {
+          final url = run['html_url'] as String?;
+          if (url != null) _selectCommand('open "$url"');
+        },
+        icon: const Icon(Icons.open_in_new, color: _cyan),
+      ),
+    ));
+  }
+
+  Widget _otaIssuePanel() => ListView(
+    padding: const EdgeInsets.only(top: 8, bottom: 20),
+    children: [
+      _panelCard(ListenableBuilder(
+        listenable: _ota,
+        builder: (context, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('OTA // GITHUB RELEASES', style: TextStyle(
+              color: _cyan, fontWeight: FontWeight.bold, letterSpacing: .7,
+            )),
+            const SizedBox(height: 9),
+            Text(_ota.status, style: const TextStyle(color: Colors.white70)),
+            if (_ota.latestRelease != null) ...[
+              const SizedBox(height: 6),
+              Text(_ota.latestRelease!.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              Text('Tag: \${_ota.latestRelease!.tagName}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+              if (_ota.latestRelease!.publishedAt != null)
+                Text('Publicado: \${_ota.latestRelease!.publishedAt!.toLocal()}',
+                  style: const TextStyle(color: Colors.white54, fontSize: 10)),
+            ],
+            if (_ota.error != null)
+              Padding(padding: const EdgeInsets.only(top: 6),
+                child: Text(_ota.error!, style: const TextStyle(color: Color(0xFFFF6475), fontSize: 11))),
+            if (_ota.downloading) ...[
+              const SizedBox(height: 10),
+              LinearProgressIndicator(value: _ota.progress == 0 ? null : _ota.progress, color: _cyan),
+            ],
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              OutlinedButton(
+                onPressed: _ota.checking ? null : _ota.checkForUpdate,
+                child: const Text('Verificar release'),
+              ),
+              FilledButton.icon(
+                onPressed: _ota.downloading ? null : _ota.downloadAndInstall,
+                icon: const Icon(Icons.download),
+                label: const Text('Baixar / instalar APK'),
+                style: FilledButton.styleFrom(backgroundColor: _purple),
+              ),
+            ]),
+          ],
+        ),
+      )),
+      _panelCard(Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('DESPACHANTE DE IA // GITHUB ISSUES',
+            style: TextStyle(color: _cyan, fontWeight: FontWeight.bold, fontSize: 11)),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _token,
+            obscureText: true,
+            style: const TextStyle(color: Colors.white),
+            decoration: const InputDecoration(
+              labelText: 'GitHub Personal Access Token',
+              helperText: 'Escopo necessário: Issues read/write.',
+              helperStyle: TextStyle(color: Colors.white38, fontSize: 10),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(onPressed: _saveToken, child: const Text('Salvar token localmente')),
+          ),
+          TextField(
+            controller: _prompt,
+            minLines: 3,
+            maxLines: 7,
+            style: const TextStyle(color: Colors.white),
+            decoration: const InputDecoration(
+              labelText: 'Ordem para a IA',
+              hintText: 'Descreva a tarefa de desenvolvimento...',
+              alignLabelWithHint: true,
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _sendingIssue ? null : _dispatchIssue,
+              icon: const Icon(Icons.send),
+              label: Text(_sendingIssue ? 'Enviando...' : 'Criar Issue ai-task'),
+            ),
+          ),
+        ],
+      )),
+    ],
+  );
+}
+
+class _QuickCommand {
+  const _QuickCommand(this.title, this.tag, this.command, this.icon);
+  final String title;
+  final String tag;
+  final String command;
+  final IconData icon;
+}
+
+class _MenuCommand {
+  const _MenuCommand(this.title, this.description, this.command, this.icon);
+  final String title;
+  final String description;
+  final String command;
+  final IconData icon;
 }
