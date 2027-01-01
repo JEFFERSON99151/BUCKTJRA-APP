@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: bucktjra-v4-android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   validate-and-release:
@@ -108,7 +108,7 @@ jobs:
         with:
           tag_name: latest
           name: BUCKTJRA APP — Latest APK
-          body: "Build oficial gerado e validado pelo pipeline BUCKTJRA V4.1."
+          body: "Build oficial gerado e validado pelo pipeline BUCKTJRA V5.0."
           draft: false
           prerelease: false
           make_latest: true
