@@ -43,6 +43,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
   bool _termuxInstalled = false;
   bool _bridgeOnline = false;
   bool _sendingIssue = false;
+  bool _menuVisible = false;
   int _commandPage = 0;
 
   bool get _ready => _termuxInstalled && _bridgeOnline;
@@ -152,6 +153,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
   }
 
   void _showCommandMenu() {
+    if (mounted) setState(() => _menuVisible = true);
     _log('BUCKTJRA OVERLORD // MENU DE COMANDOS');
     for (final item in _menuCommands) {
       _log('${item.title} — ${item.description}');
@@ -478,14 +480,63 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(color: Colors.black.withOpacity(.55), borderRadius: BorderRadius.circular(9)),
-                child: ListView.builder(
-                  controller: _terminalScroll,
-                  itemCount: _terminal.length,
-                  itemBuilder: (context, index) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    child: SelectableText(_terminal[index],
-                      style: const TextStyle(color: Color(0xFF9CFCEB), fontFamily: 'monospace', fontSize: 11, height: 1.35)),
-                  ),
+                child: Column(
+                  children: [
+                    if (_menuVisible)
+                      SizedBox(
+                        height: 176,
+                        child: Column(
+                          children: [
+                            Row(children: [
+                              const Expanded(child: Text('MENU INTERATIVO // SELECIONE UMA AÇÃO',
+                                style: TextStyle(color: _purple, fontSize: 9, fontWeight: FontWeight.bold))),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () => setState(() => _menuVisible = false),
+                                icon: const Icon(Icons.close, size: 16, color: Colors.white54),
+                              ),
+                            ]),
+                            Expanded(
+                              child: ListView.builder(
+                                itemCount: _menuCommands.length,
+                                itemBuilder: (context, index) {
+                                  final item = _menuCommands[index];
+                                  return InkWell(
+                                    onTap: () => _selectCommand(item.command),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                                      child: Row(children: [
+                                        Icon(item.icon, color: _cyan, size: 16),
+                                        const SizedBox(width: 8),
+                                        Expanded(child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(item.title, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                                            Text(item.description, style: const TextStyle(color: Colors.white54, fontSize: 9)),
+                                          ],
+                                        )),
+                                        const Icon(Icons.copy, color: _cyan, size: 14),
+                                      ]),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    Expanded(
+                      child: ListView.builder(
+                        controller: _terminalScroll,
+                        itemCount: _terminal.length,
+                        itemBuilder: (context, index) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: SelectableText(_terminal[index],
+                            style: const TextStyle(color: Color(0xFF9CFCEB), fontFamily: 'monospace', fontSize: 11, height: 1.35)),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -508,9 +559,10 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
         ),
         IconButton(tooltip: 'Colar', onPressed: _pasteClipboard,
           icon: const Icon(Icons.content_paste, color: _cyan)),
-        IconButton(tooltip: 'Menu', onPressed: () {
-          _terminalInput.text = '/menu';
-          _submitTerminal();
+        IconButton(tooltip: 'Menu /menu', onPressed: () {
+          Clipboard.setData(const ClipboardData(text: '/menu'));
+          _showCommandMenu();
+          _terminalInput.clear();
         }, icon: const Icon(Icons.grid_view, color: _purple)),
         IconButton(tooltip: 'Enviar', onPressed: _submitTerminal,
           icon: const Icon(Icons.send_rounded, color: _cyan)),
