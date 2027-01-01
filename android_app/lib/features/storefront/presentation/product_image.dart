@@ -49,6 +49,8 @@ class ProductImage extends StatelessWidget {
                 child: Image.asset(
                   product.imageAsset,
                   fit: BoxFit.cover,
+                  cacheWidth: 600,
+                  cacheHeight: 600,
                   frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                     if (wasSynchronouslyLoaded) return child;
                     return AnimatedOpacity(
