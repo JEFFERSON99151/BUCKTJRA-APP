@@ -53,7 +53,20 @@ class StoreSyncService {
   }
 
   Future<Map<String, dynamic>> fetchState() async {
-    DioException? publicError;
+    if (apiBaseUrl.isNotEmpty) {
+      try {
+        final response = await _dio.get<Map<String, dynamic>>(
+          '${apiBaseUrl.replaceAll(RegExp(r'/+$'), '')}/api/store/sync',
+        );
+        final state = response.data;
+        if (state != null) {
+          await _cache(state);
+          return state;
+        }
+      } catch (_) {
+        // The public immutable snapshot is the next source of truth.
+      }
+    }
     try {
       final response = await _dio.get<Object?>(publicStateUrl);
       final value = response.data is String ? jsonDecode(response.data as String) : response.data;
@@ -61,27 +74,30 @@ class StoreSyncService {
       final state = Map<String, dynamic>.from(value);
       await _cache(state);
       return state;
-    } on DioException catch (error) {
-      publicError = error;
-    } on FormatException {
-      // Try the configured API when the static snapshot is invalid.
+    } catch (_) {
+      final cached = await _readCache();
+      if (cached != null) return cached;
+      rethrow;
     }
+  }
 
-    if (apiBaseUrl.isNotEmpty) {
-      try {
-        final response = await _dio.get<Map<String, dynamic>>('${apiBaseUrl.replaceAll(RegExp(r'/+$'), '')}/api/store/sync');
-        final state = response.data;
-        if (state == null) throw const FormatException('Store API returned an empty response');
-        await _cache(state);
-        return state;
-      } catch (_) {
-        // The last durable cache remains available offline.
-      }
+  Future<Map<String, dynamic>> publishAdminState({
+    required String adminKey,
+    required Map<String, dynamic> state,
+  }) async {
+    if (!hasTransactionalApi) throw StateError('BUCKTJRA_API_URL is not configured.');
+    final response = await _dio.post<Map<String, dynamic>>(
+      '${apiBaseUrl.replaceAll(RegExp(r'/+$'), '')}/api/admin/store/update',
+      data: state,
+      options: Options(headers: {'X-Admin-Key': adminKey}),
+    );
+    final data = response.data;
+    if (data == null || data['ok'] != true) {
+      throw StateError('The backend did not confirm the admin update.');
     }
-    final cached = await _readCache();
-    if (cached != null) return cached;
-    if (publicError != null) throw publicError;
-    throw StateError('No global store state or local SQLite cache is available.');
+    final updated = Map<String, dynamic>.from(data['state'] as Map);
+    await _cache(updated);
+    return updated;
   }
 
   bool get hasTransactionalApi => apiBaseUrl.isNotEmpty;
