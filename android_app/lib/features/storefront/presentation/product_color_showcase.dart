@@ -236,7 +236,11 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
                             ..setEntry(3, 2, 0.00125)
                             ..rotateY(rotation)
                             ..rotateX(tilt),
-                          child: SizedBox(
+                          child: InteractiveViewer(
+                            minScale: 1,
+                            maxScale: 4,
+                            panEnabled: true,
+                            child: SizedBox(
                             width: productSize,
                             height: productSize,
                             child: _metallicProduct(
@@ -246,6 +250,7 @@ class _ProductColorShowcaseState extends State<ProductColorShowcase>
                               progress: transition,
                               time: time,
                               tilt: _dragRotation,
+                            ),
                             ),
                           ),
                         ),
