@@ -22,8 +22,9 @@ class CartLine {
 }
 
 class StoreController extends ChangeNotifier {
-  StoreController({bool initializeRemote = true, bool useTransactionalApi = true})
-      : _useTransactionalApi = useTransactionalApi {
+  StoreController({bool initializeRemote = true, bool useTransactionalApi = true, bool enableAudio = true})
+      : _useTransactionalApi = useTransactionalApi,
+        _audio = enableAudio ? AudioPlayer() : null {
     _hotUi.addListener(_syncHotUiFlags);
     _load();
     if (initializeRemote) _hotUi.initialize();
@@ -66,7 +67,7 @@ class StoreController extends ChangeNotifier {
   bool flashFreeShipping = false;
   List<Product> get catalogProducts => List.unmodifiable([..._catalogProducts, ...sellerProducts]);
   final List<LocalOrder> orders = [];
-  final AudioPlayer _audio = AudioPlayer();
+  final AudioPlayer? _audio;
   ThemeMode themeMode = ThemeMode.dark;
   String themeName = 'Escuro OLED';
   bool sound = true, haptics = true;
@@ -159,8 +160,8 @@ class StoreController extends ChangeNotifier {
   }
   Future<void> feedback([String file = 'tap.wav']) async {
     if (haptics) { HapticFeedback.selectionClick(); }
-    if (sound) {
-      try { await _audio.setVolume(volume); await _audio.play(AssetSource('sounds/$file')); } catch (_) {}
+    if (sound && _audio != null) {
+      try { await _audio!.setVolume(volume); await _audio!.play(AssetSource('sounds/$file')); } catch (_) {}
     }
   }
   void add(Product product, [String variant = '']) {
@@ -173,9 +174,9 @@ class StoreController extends ChangeNotifier {
       cart[key] = CartLine(product, 1, variant: variant);
     }
     if (haptics) HapticFeedback.mediumImpact();
-    if (sound) {
-      _audio.setVolume(volume).then((_) {
-        return _audio.play(AssetSource('sounds/cart_add_chime.wav'));
+    if (sound && _audio != null) {
+      _audio!.setVolume(volume).then((_) {
+        return _audio!.play(AssetSource('sounds/cart_add_chime.wav'));
       }).catchError((_) {});
     }
     notifyListeners();
