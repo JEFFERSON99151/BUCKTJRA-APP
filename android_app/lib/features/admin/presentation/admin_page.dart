@@ -974,7 +974,7 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
           ),
           const SizedBox(height: 8),
           Row(children: [
-            Expanded(child: TextField(controller: _productPrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Preço (R$)'))),
+            Expanded(child: TextField(controller: _productPrice, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Preço (R\$)'))),
             const SizedBox(width: 8),
             Expanded(child: TextField(controller: _productStock, keyboardType: TextInputType.number, style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Estoque'))),
           ]),
