@@ -688,29 +688,44 @@ class ProductCard extends ConsumerWidget {
           );
         },
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: ProductImage(product: product, showDiscount: true)),
+              Expanded(
+                child: ProductImage(product: product, showDiscount: true),
+              ),
+              const SizedBox(height: 7),
               Text(
                 product.name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
+              const SizedBox(height: 2),
               Text(
                 '★ ${product.rating.toStringAsFixed(1)}  •  ${product.category}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               Text(
                 'R\$ ${product.price.toStringAsFixed(2).replaceAll('.', ',')}',
+                maxLines: 1,
                 style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
               ),
-              Text(product.stock > 0 ? 'Estoque: ${product.stock}' : 'ESGOTADO', style: TextStyle(fontSize: 10, color: product.stock > 0 ? Colors.white54 : Colors.redAccent)),
+              Text(
+                product.stock > 0 ? 'Estoque: ${product.stock}' : 'ESGOTADO',
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 10,
+                  color: product.stock > 0 ? Colors.white54 : Colors.redAccent,
+                ),
+              ),
               Text(
                 'R\$ ${product.oldPrice.toStringAsFixed(2).replaceAll('.', ',')}',
+                maxLines: 1,
                 style: const TextStyle(
                   fontSize: 11,
                   decoration: TextDecoration.lineThrough,
@@ -737,7 +752,7 @@ class ProductGrid extends ConsumerWidget {
       itemCount: items.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        childAspectRatio: .72,
+        childAspectRatio: .64,
         crossAxisSpacing: 12,
         mainAxisSpacing: 12,
       ),
