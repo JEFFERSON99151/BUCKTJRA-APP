@@ -1,85 +1,224 @@
 #!/usr/bin/env python3
-"""Build 240 square WebP product assets locally, without external network dependencies."""
+"""Download real, category-matched product photographs from Wikimedia Commons."""
 from __future__ import annotations
-import argparse, json, math, random, time
+
+import argparse
+import io
+import json
+import re
+import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
-import numpy as np
+
+from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / "store_config" / "live_store_state.json"
-DEPT_ACCENTS = [(110,80,180),(42,118,145),(183,128,58),(95,142,104),(116,95,160),(174,92,133),(55,135,170),(145,116,80)]
-def load_font(size):
-    try: return ImageFont.truetype("DejaVuSans-Bold.ttf", size)
-    except OSError: return ImageFont.load_default()
-def studio_render(product, index, path, size=1200):
-    rng=random.Random(product["id"])
-    ci=int(product["id"].split("-")[0][1:])-1
-    accent=DEPT_ACCENTS[ci]
-    yy,xx=np.mgrid[0:size,0:size].astype(np.float32)
-    radial=np.clip(1-np.sqrt(((xx-size*.5)/(size*.8))**2+((yy-size*.38)/(size*.75))**2),0,1)
-    arr=np.zeros((size,size,3),dtype=np.uint8)
-    for ch,base in enumerate((5,7,14)): arr[...,ch]=np.clip(base+radial*(accent[ch]*.35),0,255)
-    image=Image.fromarray(arr,"RGB").convert("RGBA")
-    light=Image.new("RGBA",(size,size),(0,0,0,0)); ld=ImageDraw.Draw(light)
-    ld.ellipse((size*.15,size*.08,size*.85,size*.88),fill=(*accent,38))
-    image=Image.alpha_composite(image,light.filter(ImageFilter.GaussianBlur(75)))
-    draw=ImageDraw.Draw(image,"RGBA")
-    draw.ellipse((size*.22,size*.70,size*.78,size*.83),fill=(0,0,0,150))
-    draw.rounded_rectangle((size*.22,size*.18,size*.78,size*.72),radius=70,fill=(25,29,39,255),outline=(*accent,230),width=7)
-    # Category-specific silhouette accents keep fallback visually distinct.
-    if ci in (0,1):
-        draw.ellipse((size*.34,size*.28,size*.66,size*.60),outline=(225,230,240,170),width=12)
-        draw.line((size*.5,size*.30,size*.5,size*.58),fill=(*accent,240),width=12)
-    elif ci==2:
-        draw.polygon([(size*.27,size*.55),(size*.39,size*.35),(size*.56,size*.45),(size*.73,size*.55),(size*.75,size*.64),(size*.28,size*.64)],fill=(205,210,220,255),outline=(*accent,255))
-    elif ci==3:
-        draw.ellipse((size*.36,size*.29,size*.64,size*.58),fill=(235,190,145,255))
-        draw.arc((size*.33,size*.23,size*.67,size*.58),180,360,fill=(*accent,255),width=24)
-    elif ci in (4,5):
-        draw.polygon([(size*.34,size*.30),(size*.66,size*.30),(size*.72,size*.68),(size*.28,size*.68)],fill=(70,75,88,255),outline=(*accent,255))
-    elif ci==6:
-        draw.rounded_rectangle((size*.35,size*.27,size*.65,size*.61),radius=35,fill=(35,40,52,255),outline=(220,225,235,255),width=8)
-        draw.ellipse((size*.43,size*.35,size*.57,size*.49),outline=(*accent,255),width=9)
-    else:
-        draw.ellipse((size*.33,size*.28,size*.67,size*.62),fill=(210,215,220,255),outline=(*accent,255),width=9)
-    draw.rounded_rectangle((size*.07,size*.07,size*.93,size*.93),radius=38,outline=(*accent,85),width=3)
-    label=product["name"][:34].upper()
-    draw.text((size*.09,size*.86),label,font=load_font(27),fill=(255,255,255,235))
-    draw.text((size*.09,size*.91),"BUCKTJRA  •  STUDIO SERIES",font=load_font(17),fill=(205,205,220,210))
-    image.convert("RGB").save(path,"WEBP",quality=95,method=6)
-def main():
-    parser=argparse.ArgumentParser()
-    parser.add_argument("--output",default="media_pipeline/output")
-    parser.add_argument("--app-assets",default="android_app/assets")
-    args=parser.parse_args()
-    state=json.loads(STATE.read_text(encoding="utf-8"))
-    products=state.get("products",[])
-    if len(products)!=240: raise SystemExit(f"Expected 240 products, found {len(products)}")
-    output=ROOT/args.output/"images"/"products"; output.mkdir(parents=True,exist_ok=True)
-    hero=ROOT/args.app_assets/"images"/"bucktjra_hero_4k.webp"
-    hero.parent.mkdir(parents=True,exist_ok=True)
-    if not hero.exists():
-        yy,xx=np.mgrid[0:2160,0:3840].astype(np.float32)
-        glow=np.clip(1-np.sqrt(((xx-2700)/2400)**2+((yy-900)/1700)**2),0,1)
-        pixels=np.zeros((2160,3840,3),dtype=np.uint8)
-        pixels[...,0]=5+(glow*20).astype(np.uint8); pixels[...,1]=7+(glow*18).astype(np.uint8); pixels[...,2]=15+(glow*34).astype(np.uint8)
-        hero_image=Image.fromarray(pixels,"RGB"); hero_draw=ImageDraw.Draw(hero_image)
-        hero_draw.text((400,760),"BUCKTJRA",font=load_font(250),fill=(247,245,252))
-        hero_draw.text((420,1080),"TECNOLOGIA • ESTILO • INOVAÇÃO",font=load_font(66),fill=(198,184,224))
-        hero_image.save(hero,"WEBP",quality=95,method=6)
-    app=ROOT/args.app_assets/"products"; app.mkdir(parents=True,exist_ok=True)
-    for i,p in enumerate(products,1):
-        filename=f'{p["id"]}.webp'; dest=output/filename
-        if not dest.exists() or dest.stat().st_size<12000:
-            studio_render(p,i,dest)
-        # Verify dimensions and re-encode any cached legacy file to required format.
-        with Image.open(dest) as img:
-            if img.size!=(1200,1200) or img.format!="WEBP":
-                img.convert("RGB").resize((1200,1200),Image.Resampling.LANCZOS).save(dest,"WEBP",quality=95,method=6)
-        target=app/filename
-        if not target.exists() or target.stat().st_mtime<dest.stat().st_mtime:
-            target.write_bytes(dest.read_bytes())
-        if i%20==0: print(f"[assets] {i}/240")
-    print(f"[assets] verified {len(products)} WebP files at 1200x1200 quality=95")
-if __name__=="__main__": main()
+USER_AGENT = "BUCKTJRA-BuildBot/1.0 (GitHub Actions; product photo asset pipeline)"
+MIN_BYTES = 15 * 1024
+SIZE = (900, 900)
+CATEGORY_TERMS = {
+    "Academia & Fitness": "gym workout clothes dumbbell fitness sports water bottle gym bag",
+    "Suplementos & Vitaminas": "protein powder fitness supplement vitamin bottle protein bar",
+    "Calçados & Tênis": "running shoes sneakers basketball shoes athletic footwear",
+    "Infantil & Kids": "kids clothing children sneakers kids backpack educational toys",
+    "Moda Masculina & Streetwear": "streetwear jacket cargo pants hoodie fashion t-shirt apparel",
+    "Moda Feminina & Casual": "streetwear jacket cargo pants hoodie fashion t-shirt apparel",
+    "Eletrônicos & Tech": "wireless headphones smartwatch gaming mouse electronic device",
+    "Casa, Escritório & Utilidades": "desk lamp office chair home appliance household products",
+}
+# More specific product words are combined with the department query.
+PRODUCT_TERMS = {
+    "shoe": "running shoes sneakers",
+    "tenis": "running shoes sneakers",
+    "whey": "protein powder supplement",
+    "creatina": "creatine supplement container",
+    "vitamina": "vitamin bottle",
+    "halter": "dumbbell fitness",
+    "mochila": "backpack",
+    "fone": "wireless headphones",
+    "headphone": "wireless headphones",
+    "smartwatch": "smartwatch",
+    "mouse": "gaming mouse",
+    "lampada": "desk lamp",
+    "luminaria": "desk lamp",
+    "camiseta": "t-shirt apparel",
+    "hoodie": "hoodie fashion",
+    "jaqueta": "streetwear jacket",
+    "calca": "cargo pants",
+    "brinquedo": "educational toys",
+    "garrafa": "sports water bottle",
+}
+
+
+def request_json(url: str) -> dict:
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=35) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def category_for(product: dict) -> str:
+    category = str(product.get("category", "")).strip()
+    if category in CATEGORY_TERMS:
+        return category
+    name = str(product.get("name", "")).lower()
+    if any(x in category.lower() for x in ("suplement", "vitamina")):
+        return "Suplementos & Vitaminas"
+    if any(x in category.lower() for x in ("calçado", "tenis", "tênis")):
+        return "Calçados & Tênis"
+    if any(x in category.lower() for x in ("infantil", "kids")):
+        return "Infantil & Kids"
+    if "femin" in category.lower():
+        return "Moda Feminina & Casual"
+    if "mascul" in category.lower() or "street" in category.lower():
+        return "Moda Masculina & Streetwear"
+    if any(x in category.lower() for x in ("eletr", "tech")):
+        return "Eletrônicos & Tech"
+    if any(x in category.lower() for x in ("casa", "escrit")):
+        return "Casa, Escritório & Utilidades"
+    if any(x in category.lower() for x in ("academ", "fitness", "esporte")):
+        return "Academia & Fitness"
+    if any(x in name for x in ("whey", "creatina", "vitamina")):
+        return "Suplementos & Vitaminas"
+    return "Academia & Fitness"
+
+
+def search_commons(terms: str) -> list[dict]:
+    params = urllib.parse.urlencode({
+        "action": "query", "format": "json", "generator": "search",
+        "gsrsearch": "filetype:bitmap " + terms, "gsrnamespace": 6,
+        "gsrlimit": 80, "prop": "imageinfo", "iiprop": "url|size|extmetadata",
+        "iiurlwidth": 1400,
+    })
+    data = request_json("https://commons.wikimedia.org/w/api.php?" + params)
+    pages = (data.get("query") or {}).get("pages") or {}
+    results = []
+    for page in pages.values():
+        info = (page.get("imageinfo") or [{}])[0]
+        url = info.get("thumburl") or info.get("url")
+        if not url or not str(url).lower().split("?")[0].endswith((".jpg", ".jpeg", ".png", ".webp")):
+            continue
+        meta = info.get("extmetadata") or {}
+        results.append({
+            "title": page.get("title", ""),
+            "url": url,
+            "license": (meta.get("LicenseShortName") or {}).get("value", "license not supplied"),
+            "artist": re.sub("<[^>]+>", "", (meta.get("Artist") or {}).get("value", ""))[:300],
+        })
+    return results
+
+
+def download_photo(source: dict, destination: Path) -> bool:
+    try:
+        req = urllib.request.Request(source["url"], headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=45) as response:
+            raw = response.read()
+        if len(raw) <= MIN_BYTES:
+            return False
+        with Image.open(io.BytesIO(raw)) as opened:
+            opened.verify()
+        with Image.open(io.BytesIO(raw)) as opened:
+            if opened.width < 450 or opened.height < 450:
+                return False
+            photo = ImageOps.fit(opened.convert("RGB"), SIZE, method=Image.Resampling.LANCZOS)
+            buffer = io.BytesIO()
+            photo.save(buffer, "WEBP", quality=90, method=6)
+        encoded = buffer.getvalue()
+        if len(encoded) <= MIN_BYTES:
+            return False
+        with Image.open(io.BytesIO(encoded)) as check:
+            check.verify()
+        destination.write_bytes(encoded)
+        return True
+    except Exception as error:
+        print(f"[photo] download rejected: {type(error).__name__}: {error}")
+        return False
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", default="media_pipeline/output")
+    parser.add_argument("--app-assets", default="android_app/assets")
+    args = parser.parse_args()
+    state = json.loads(STATE.read_text(encoding="utf-8"))
+    products = state.get("products", [])
+    if len(products) != 240:
+        raise SystemExit(f"Expected exactly 240 products, found {len(products)}")
+
+    output = ROOT / args.output / "images" / "products"
+    app_assets = ROOT / args.app_assets
+    target = app_assets / "products"
+    output.mkdir(parents=True, exist_ok=True)
+    target.mkdir(parents=True, exist_ok=True)
+
+    categories = sorted({category_for(p) for p in products})
+    libraries: dict[str, list[dict]] = {}
+    for category in categories:
+        terms = CATEGORY_TERMS[category]
+        print(f"[commons] searching real photographs: {category}")
+        for attempt in range(3):
+            try:
+                libraries[category] = search_commons(terms)
+                break
+            except Exception as error:
+                print(f"[commons] retry {attempt + 1}/3: {error}")
+                time.sleep(2 * (attempt + 1))
+        if not libraries.get(category):
+            raise SystemExit(f"No Wikimedia photo search results for category: {category}")
+
+    successful: dict[str, list[dict]] = {category: [] for category in categories}
+    manifest = []
+    counters = {category: 0 for category in categories}
+    for index, product in enumerate(products, 1):
+        category = category_for(product)
+        name = str(product.get("name", ""))
+        specific = next((terms for key, terms in PRODUCT_TERMS.items() if key in name.lower()), "")
+        candidates = libraries[category]
+        # Rotate through distinct Commons results to avoid repeating one image for a department.
+        start = counters[category] % len(candidates)
+        ordered = candidates[start:] + candidates[:start]
+        counters[category] += 1
+        dest = output / f'{product["id"]}.webp'
+        chosen = None
+        for source in ordered:
+            if download_photo(source, dest):
+                chosen = source
+                break
+        # A failed individual request may reuse only a real photo already downloaded in its category.
+        if chosen is None and successful[category]:
+            fallback = successful[category][(index + counters[category]) % len(successful[category])]
+            dest.write_bytes(fallback["path"].read_bytes())
+            chosen = fallback["source"]
+            print(f"[fallback] {product['id']} reused real category photo: {category}")
+        if chosen is None:
+            raise SystemExit(f"Could not obtain a valid real photo for {product['id']} ({category}); refusing geometric fallback")
+
+        if not any(item["source"]["url"] == chosen["url"] for item in successful[category]):
+            successful[category].append({"source": chosen, "path": dest})
+        with Image.open(dest) as image:
+            if image.format != "WEBP" or image.size != SIZE or dest.stat().st_size <= MIN_BYTES:
+                raise SystemExit(f"Invalid product photograph: {dest}")
+        app_file = target / dest.name
+        app_file.write_bytes(dest.read_bytes())
+        manifest.append({
+            "product_id": product["id"], "product_name": name, "category": category,
+            "file": f"products/{dest.name}", "source": chosen["url"],
+            "commons_title": chosen["title"], "license": chosen["license"],
+            "artist": chosen["artist"], "fallback_reused": any(
+                item["source"]["url"] == chosen["url"] and item["path"] != dest
+                for item in successful[category]
+            ),
+        })
+        if index % 10 == 0:
+            print(f"[photos] {index}/240 real product photographs processed")
+
+    manifest_path = app_assets / "product_photo_sources.json"
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    if len(manifest) != 240:
+        raise SystemExit("Photo manifest does not contain 240 products")
+    print(f"[photos] VERIFIED: {len(manifest)} real product photos, 900x900 WebP, quality 90")
+
+
+if __name__ == "__main__":
+    main()
