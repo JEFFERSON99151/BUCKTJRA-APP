@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/models/product.dart';
 import '../../../core/state/store_controller.dart';
 import '../../../services/hot_ui_service.dart';
 
@@ -182,6 +181,8 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
       discountPercent: current.discountPercent,
       maintenanceMode: store.maintenanceMode,
       freeShipping: store.flashFreeShipping,
+      coupons: Map<String, int>.from(store.coupons),
+      productOverrides: current.productOverrides,
     );
     await _hotUi.applyLocal(next);
     final token = _token.text.trim();
@@ -197,7 +198,11 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
 
   Future<void> _saveCoupon() async {
     try {
-      await ref.read(storeProvider).saveCoupon(_couponCode.text, int.parse(_couponPercent.text));
+      final store = ref.read(storeProvider);
+      await store.saveCoupon(_couponCode.text, int.parse(_couponPercent.text));
+      if (_token.text.trim().isNotEmpty) {
+        await _hotUi.publish(_hotUi.config.copyWith(coupons: Map<String, int>.from(store.coupons)), _token.text.trim());
+      }
       _couponCode.clear();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cupom ativado no catálogo local.')));
     } catch (error) {
@@ -205,13 +210,29 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
     }
   }
 
+  Future<void> _removeCoupon(String code) async {
+    try {
+      final store = ref.read(storeProvider);
+      await store.removeCoupon(code);
+      if (_token.text.trim().isNotEmpty) {
+        await _hotUi.publish(_hotUi.config.copyWith(coupons: Map<String, int>.from(store.coupons)), _token.text.trim());
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
   Future<void> _saveProduct() async {
     try {
-      await ref.read(storeProvider).updateCatalogProduct(
+      final store = ref.read(storeProvider);
+      await store.updateCatalogProduct(
         _selectedProductId,
         price: double.parse(_productPrice.text.replaceAll(',', '.')),
         stock: int.parse(_productStock.text),
       );
+      if (_token.text.trim().isNotEmpty) {
+        await _hotUi.publish(_hotUi.config, _token.text.trim());
+      }
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Preço e estoque atualizados. Carrinho e vitrine sincronizados.')));
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
@@ -814,7 +835,7 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
             style: const TextStyle(color: Colors.white),
             decoration: const InputDecoration(
               labelText: 'GitHub Personal Access Token',
-              helperText: 'Escopo necessário: Issues read/write.',
+              helperText: 'Permissões: Issues, Contents e Actions (leitura/escrita conforme a operação).',
               helperStyle: TextStyle(color: Colors.white38, fontSize: 10),
             ),
           ),
@@ -932,7 +953,7 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
               title: Text(entry.key, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
               subtitle: Text(entry.value > 0 ? entry.value.toString() + '% de desconto' : 'R\$ ' + (-entry.value).toString() + ',00 de desconto acima de R\$ 200', style: const TextStyle(color: Colors.white54, fontSize: 10)),
               trailing: IconButton(
-                onPressed: entry.key == 'BUCKT10' || entry.key == 'JRAVIP' ? null : () => store.removeCoupon(entry.key),
+                onPressed: entry.key == 'BUCKT10' || entry.key == 'JRAVIP' ? null : () => _removeCoupon(entry.key),
                 icon: const Icon(Icons.delete_outline, color: Color(0xFFFF6475)),
               ),
             ),
