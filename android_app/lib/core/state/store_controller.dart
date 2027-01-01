@@ -352,6 +352,7 @@ class StoreController extends ChangeNotifier {
     coupons.remove(normalized);
     final p = await SharedPreferences.getInstance();
     await p.setString('store_admin_coupons', jsonEncode(coupons));
+    await _hotUi.applyLocal(_hotUi.config.copyWith(coupons: Map<String, int>.from(coupons)));
     notifyListeners();
   }
 
