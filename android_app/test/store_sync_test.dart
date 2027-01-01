@@ -47,6 +47,7 @@ void main() {
       expect(store.cart.values.single.quantity, 2);
       expect(store.applyCoupon('BUCKT10'), isTrue);
       expect(store.discount, greaterThan(0));
+      await Future<void>.delayed(const Duration(milliseconds: 40));
       store.dispose();
     });
 
@@ -63,6 +64,7 @@ void main() {
       expect(order, isNotNull);
       expect(order!.items, hasLength(1));
       expect(store.cart, isEmpty);
+      await Future<void>.delayed(const Duration(milliseconds: 40));
       store.dispose();
     });
 
