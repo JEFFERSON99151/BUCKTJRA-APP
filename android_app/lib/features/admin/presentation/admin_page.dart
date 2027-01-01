@@ -9,6 +9,7 @@ import '../../../services/hot_ui_service.dart';
 
 import '../../../services/ota_updater_service.dart';
 import '../../../services/termux_bridge_service.dart';
+import '../../../services/store_sync_service.dart';
 
 class AdminPage extends ConsumerStatefulWidget {
   const AdminPage({super.key});
@@ -51,6 +52,7 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
   final TextEditingController _terminalInput = TextEditingController();
   final TextEditingController _prompt = TextEditingController();
   final TextEditingController _token = TextEditingController();
+  final TextEditingController _adminApiKey = TextEditingController();
   final ScrollController _terminalScroll = ScrollController();
   final PageController _commandPages = PageController(viewportFraction: 0.84);
   final List<String> _terminal = ['BUCKTJRA OVERLORD // ADMIN CONSOLE'];
@@ -194,6 +196,43 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
         : published ? 'Configuração aplicada e publicada no GitHub.'
         : (_hotUi.lastError ?? 'Salvo localmente; falha na publicação remota.')),
     ));
+  }
+
+  Future<void> _publishBackendState() async {
+    final key = _adminApiKey.text.trim();
+    if (key.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Informe a chave ADMIN_API_KEY configurada no serviço Render.'),
+      ));
+      return;
+    }
+    final store = ref.read(storeProvider);
+    final config = _hotUi.config;
+    try {
+      await StoreSyncService.instance.publishAdminState(
+        adminKey: key,
+        state: {
+          'products': config.productOverrides,
+          'coupons': Map<String, int>.from(store.coupons),
+          'accent_hex': _selectedAccent,
+          'announcement': _announcement.text.trim(),
+          'banner_title': _bannerTitle.text.trim(),
+          'banner_subtitle': _bannerSubtitle.text.trim(),
+          'maintenance_mode': store.maintenanceMode,
+          'free_shipping': store.flashFreeShipping,
+        },
+      );
+      await _hotUi.synchronize();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Estado global publicado no backend transacional.'),
+      ));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Falha ao publicar no backend: $error'),
+      ));
+    }
   }
 
   Future<void> _saveCoupon() async {
@@ -355,6 +394,7 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
     _terminalInput.dispose();
     _prompt.dispose();
     _token.dispose();
+    _adminApiKey.dispose();
     _terminalScroll.dispose();
     _commandPages.dispose();
     _ota.dispose();
@@ -936,8 +976,24 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
             icon: const Icon(Icons.cloud_upload_outlined),
             label: const Text('Aplicar / publicar configuração ao vivo'),
           )),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _adminApiKey,
+            obscureText: true,
+            style: const TextStyle(color: Colors.white),
+            decoration: const InputDecoration(
+              labelText: 'Chave ADMIN_API_KEY do backend',
+              helperText: 'Chave privada do serviço Render; nunca coloque essa chave no repositório.',
+              helperStyle: TextStyle(color: Colors.white38, fontSize: 9),
+            ),
+          ),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(
+            onPressed: _publishBackendState,
+            icon: const Icon(Icons.cloud_sync),
+            label: const Text('Publicar estado global no backend'),
+          )),
           const SizedBox(height: 4),
-          Text(_hotUi.lastError ?? 'Banner e cor são aplicados pelo HotUiService sem recompilar o APK.', style: const TextStyle(color: Colors.white38, fontSize: 9)),
+          Text(_hotUi.lastError ?? 'Clientes sincronizam sem token; somente a administração exige chave.', style: const TextStyle(color: Colors.white38, fontSize: 9)),
         ])),
         _panelCard(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('CUPONS // GERENCIAMENTO', style: TextStyle(color: _cyan, fontWeight: FontWeight.bold, fontSize: 11)),
