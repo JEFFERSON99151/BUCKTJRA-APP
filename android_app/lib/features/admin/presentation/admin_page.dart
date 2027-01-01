@@ -318,6 +318,7 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
       );
       _log('ISSUE #${response.data?['number']} criada: ${response.data?['html_url']}');
       _prompt.clear();
+      await _loadIssues();
     } on DioException catch (exception) {
       _log('Falha ao criar Issue: HTTP ${exception.response?.statusCode ?? 'rede'}');
     } catch (exception) {
@@ -336,6 +337,13 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
     _terminalScroll.dispose();
     _commandPages.dispose();
     _ota.dispose();
+    _bannerTitle.dispose();
+    _bannerSubtitle.dispose();
+    _announcement.dispose();
+    _couponCode.dispose();
+    _couponPercent.dispose();
+    _productPrice.dispose();
+    _productStock.dispose();
     _github.close(force: true);
     super.dispose();
   }
@@ -714,6 +722,21 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
         icon: const Icon(Icons.open_in_new, color: _cyan),
       ),
     ));
+  }
+
+  String _buildCommitDate(Map<String, dynamic>? run) {
+    final head = run?['head_commit'];
+    final raw = head is Map ? head['timestamp'] as String? : null;
+    final date = DateTime.tryParse(raw ?? '');
+    return date == null ? 'Data do commit indisponível' : date.toLocal().toString();
+  }
+
+  Future<void> _downloadActionsBuild() async {
+    if (_token.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Informe e salve um GitHub token com acesso a Actions e artefatos.')));
+      return;
+    }
+    await _ota.downloadLatestActionsBuild(_token.text.trim());
   }
 
   Widget _otaIssuePanel() => ListView(
