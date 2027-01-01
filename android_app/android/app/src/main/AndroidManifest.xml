@@ -12,7 +12,7 @@
         </intent>
     </queries>
     <application
-        android:name="\${applicationName}"
+        android:name="${applicationName}"
         android:label="BUCKTJRA APP"
         android:icon="@mipmap/ic_launcher"
         android:largeHeap="true"
