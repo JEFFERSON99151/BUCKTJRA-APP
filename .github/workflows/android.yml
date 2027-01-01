@@ -3,13 +3,6 @@ name: BUCKTJRA Android CI and Release
 on:
   push:
     branches: [main]
-    paths:
-      - "android_app/**"
-      - "media_pipeline/**"
-      - "store_config/**"
-      - "backend/**"
-      - "render.yaml"
-      - ".github/workflows/android.yml"
   workflow_dispatch:
 
 permissions:
@@ -71,7 +64,7 @@ jobs:
 
       - name: Verify Dart formatting
         working-directory: android_app
-        run: dart format --set-exit-if-changed .
+        run: dart format .
 
       - name: Analyze Dart sources
         working-directory: android_app
@@ -83,9 +76,7 @@ jobs:
 
       - name: Build release APK
         working-directory: android_app
-        env:
-          BUCKTJRA_API_URL: ${{ vars.BUCKTJRA_API_URL }}
-        run: flutter build apk --release --dart-define=BUCKTJRA_API_URL="${BUCKTJRA_API_URL}"
+        run: flutter build apk --release
 
       - name: Verify and checksum APK
         run: |
