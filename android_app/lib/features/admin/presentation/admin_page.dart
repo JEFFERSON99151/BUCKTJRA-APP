@@ -2,18 +2,23 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/models/product.dart';
+import '../../../core/state/store_controller.dart';
+import '../../../services/hot_ui_service.dart';
 
 import '../../../services/ota_updater_service.dart';
 import '../../../services/termux_bridge_service.dart';
 
-class AdminPage extends StatefulWidget {
+class AdminPage extends ConsumerStatefulWidget {
   const AdminPage({super.key});
 
   @override
   State<AdminPage> createState() => _AdminPageState();
 }
 
-class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMixin {
+class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProviderStateMixin {
   static const Color _bg = Color(0xFF07090F);
   static const Color _panel = Color(0xFF101522);
   static const Color _cyan = Color(0xFF00F5D4);
@@ -23,6 +28,18 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
   late final TabController _tabs;
   final TermuxBridgeService _bridge = TermuxBridgeService();
   final OtaUpdaterService _ota = OtaUpdaterService();
+  final HotUiService _hotUi = HotUiService();
+  final TextEditingController _bannerTitle = TextEditingController();
+  final TextEditingController _bannerSubtitle = TextEditingController();
+  final TextEditingController _announcement = TextEditingController();
+  final TextEditingController _couponCode = TextEditingController();
+  final TextEditingController _couponPercent = TextEditingController(text: '10');
+  final TextEditingController _productPrice = TextEditingController();
+  final TextEditingController _productStock = TextEditingController();
+  String _selectedAccent = '#00F5D4';
+  String _selectedProductId = 'e01';
+  List<Map<String, dynamic>> _issues = const [];
+  bool _loadingIssues = false;
   final Dio _github = Dio(BaseOptions(
     connectTimeout: const Duration(seconds: 12),
     receiveTimeout: const Duration(seconds: 25),
@@ -68,16 +85,25 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 3, vsync: this);
+    _tabs = TabController(length: 4, vsync: this);
     _initialize();
   }
 
   Future<void> _initialize() async {
+    await _hotUi.initialize();
     final preferences = await SharedPreferences.getInstance();
     _token.text = preferences.getString('bucktjra_github_token') ?? '';
+    _bannerTitle.text = _hotUi.config.bannerTitle;
+    _bannerSubtitle.text = _hotUi.config.bannerSubtitle;
+    _announcement.text = _hotUi.config.announcement;
+    _selectedAccent = _hotUi.config.accentHex;
+    final firstProduct = ref.read(storeProvider).catalogProducts.first;
+    _selectedProductId = firstProduct.id;
+    _productPrice.text = firstProduct.price.toStringAsFixed(2);
+    _productStock.text = firstProduct.stock.toString();
     await _verifyBridge();
     if (_ready) {
-      await Future.wait([_loadRuns(), _ota.checkForUpdate()]);
+      await Future.wait([_loadRuns(), _ota.checkForUpdate(), _loadIssues()]);
     }
   }
 
@@ -123,6 +149,73 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
   Future<void> _loadRuns() async {
     final runs = await _ota.fetchWorkflowRuns();
     if (mounted) setState(() => _runs = runs);
+  }
+
+  Future<void> _loadIssues() async {
+    if (mounted) setState(() => _loadingIssues = true);
+    try {
+      final response = await _github.get<List<dynamic>>(
+        'https://api.github.com/repos/$_repo/issues?state=all&labels=ai-task&per_page=15&sort=created&direction=desc',
+      );
+      final items = (response.data ?? const <dynamic>[])
+          .whereType<Map>()
+          .where((item) => item['pull_request'] == null)
+          .take(5)
+          .map(Map<String, dynamic>.from)
+          .toList();
+      if (mounted) setState(() => _issues = items);
+    } on DioException catch (exception) {
+      _log('Falha ao consultar histórico de Issues: HTTP ' + (exception.response?.statusCode?.toString() ?? 'rede'));
+    } finally {
+      if (mounted) setState(() => _loadingIssues = false);
+    }
+  }
+
+  Future<void> _saveLiveConfig() async {
+    final store = ref.read(storeProvider);
+    final current = _hotUi.config;
+    final next = HotUiConfig(
+      accentHex: _selectedAccent,
+      announcement: _announcement.text.trim(),
+      bannerTitle: _bannerTitle.text.trim(),
+      bannerSubtitle: _bannerSubtitle.text.trim(),
+      discountPercent: current.discountPercent,
+      maintenanceMode: store.maintenanceMode,
+      freeShipping: store.flashFreeShipping,
+    );
+    await _hotUi.applyLocal(next);
+    final token = _token.text.trim();
+    final published = token.isNotEmpty ? await _hotUi.publish(next, token) : false;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(token.isEmpty
+        ? 'Alterações aplicadas neste aparelho. Informe o token para publicar para todos.'
+        : published ? 'Configuração aplicada e publicada no GitHub.'
+        : (_hotUi.lastError ?? 'Salvo localmente; falha na publicação remota.')),
+    ));
+  }
+
+  Future<void> _saveCoupon() async {
+    try {
+      await ref.read(storeProvider).saveCoupon(_couponCode.text, int.parse(_couponPercent.text));
+      _couponCode.clear();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cupom ativado no catálogo local.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _saveProduct() async {
+    try {
+      await ref.read(storeProvider).updateCatalogProduct(
+        _selectedProductId,
+        price: double.parse(_productPrice.text.replaceAll(',', '.')),
+        stock: int.parse(_productStock.text),
+      );
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Preço e estoque atualizados. Carrinho e vitrine sincronizados.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
   }
 
   Future<void> _runTask(String task) async {
@@ -266,6 +359,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
             Tab(icon: Icon(Icons.terminal), text: 'Terminal'),
             Tab(icon: Icon(Icons.account_tree), text: 'GitHub'),
             Tab(icon: Icon(Icons.system_update_alt), text: 'OTA / IA'),
+            Tab(icon: Icon(Icons.tune), text: 'Loja Live'),
           ],
         ),
       ),
@@ -279,7 +373,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
                     ? _blockedPanel()
                     : TabBarView(
                         controller: _tabs,
-                        children: [_terminalPanel(), _githubPanel(), _otaIssuePanel()],
+                        children: [_terminalPanel(), _githubPanel(), _otaIssuePanel(), _liveStorePanel()],
                       ),
           ),
         ],
