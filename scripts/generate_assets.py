@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compatibility entry point for the BUCKTJRA V5 media pipeline."""
+"""Run the real-photo BUCKTJRA media pipeline."""
 from pathlib import Path
 import runpy
 import sys
