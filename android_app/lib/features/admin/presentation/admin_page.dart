@@ -83,7 +83,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
   void _log(String message) {
     if (!mounted) return;
     setState(() {
-      _terminal.add('[\${DateTime.now().toLocal().toIso8601String().substring(11, 19)}] $message');
+      _terminal.add('[${DateTime.now().toLocal().toIso8601String().substring(11, 19)}] $message');
       if (_terminal.length > 120) _terminal.removeAt(0);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -108,7 +108,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
     });
     _log(status.ready
         ? 'TERMUX DETECTADO • PONTE 127.0.0.1:8765 CONECTADA • MODO OVERLORD ATIVO'
-        : 'ACESSO BLOQUEADO • Termux=\${status.termuxInstalled} • Bridge=\${status.bridgeOnline}');
+        : 'ACESSO BLOQUEADO • Termux=${status.termuxInstalled} • Bridge=${status.bridgeOnline}');
   }
 
   Future<void> _copySetupScript() async {
@@ -154,8 +154,8 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
   void _showCommandMenu() {
     _log('BUCKTJRA OVERLORD // MENU DE COMANDOS');
     for (final item in _menuCommands) {
-      _log('\${item.title} — \${item.description}');
-      _log('  \${item.command}');
+      _log('${item.title} — ${item.description}');
+      _log('  ${item.command}');
     }
   }
 
@@ -211,7 +211,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
         if (exception.response?.statusCode != 422) rethrow;
       }
       final firstLine = prompt.split('\n').first;
-      final title = firstLine.length > 120 ? '\${firstLine.substring(0, 117)}...' : firstLine;
+      final title = firstLine.length > 120 ? '${firstLine.substring(0, 117)}...' : firstLine;
       final response = await _github.post<Map<String, dynamic>>(
         'https://api.github.com/repos/$_repo/issues',
         data: {
@@ -221,10 +221,10 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
         },
         options: Options(headers: authHeaders),
       );
-      _log('ISSUE #\${response.data?['number']} criada: \${response.data?['html_url']}');
+      _log('ISSUE #${response.data?['number']} criada: ${response.data?['html_url']}');
       _prompt.clear();
     } on DioException catch (exception) {
-      _log('Falha ao criar Issue: HTTP \${exception.response?.statusCode ?? 'rede'}');
+      _log('Falha ao criar Issue: HTTP ${exception.response?.statusCode ?? 'rede'}');
     } catch (exception) {
       _log('Falha ao criar Issue: $exception');
     } finally {
@@ -313,7 +313,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
         boxShadow: [BoxShadow(color: (online ? _cyan : const Color(0xFFFF5364)).withOpacity(.55), blurRadius: 7)],
       )),
       const SizedBox(width: 6),
-      Text('$label: \${suffix ?? (online ? 'ONLINE' : 'OFFLINE')}',
+      Text('$label: ${suffix ?? (online ? 'ONLINE' : 'OFFLINE')}',
         style: const TextStyle(color: Colors.white70, fontSize: 10, letterSpacing: .6, fontFamily: 'monospace')),
     ],
   );
@@ -373,7 +373,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
       Icon(value ? Icons.check_circle : Icons.cancel, size: 16,
         color: value ? _cyan : const Color(0xFFFF6475)),
       const SizedBox(width: 8),
-      Text('$label: \${value ? 'OK' : 'PENDENTE'}',
+      Text('$label: ${value ? 'OK' : 'PENDENTE'}',
         style: const TextStyle(color: Colors.white70, fontSize: 12)),
     ]),
   );
@@ -557,7 +557,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
       ),
       title: Text(run['name'] as String? ?? 'Workflow',
         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-      subtitle: Text('$date • $status • \${conclusion ?? 'em andamento'}',
+      subtitle: Text('$date • $status • ${conclusion ?? 'em andamento'}',
         style: const TextStyle(color: Colors.white60, fontSize: 10)),
       trailing: IconButton(
         tooltip: 'Abrir execução no GitHub',
@@ -586,9 +586,9 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
             if (_ota.latestRelease != null) ...[
               const SizedBox(height: 6),
               Text(_ota.latestRelease!.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              Text('Tag: \${_ota.latestRelease!.tagName}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+              Text('Tag: ${_ota.latestRelease!.tagName}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
               if (_ota.latestRelease!.publishedAt != null)
-                Text('Publicado: \${_ota.latestRelease!.publishedAt!.toLocal()}',
+                Text('Publicado: ${_ota.latestRelease!.publishedAt!.toLocal()}',
                   style: const TextStyle(color: Colors.white54, fontSize: 10)),
             ],
             if (_ota.error != null)
