@@ -380,6 +380,7 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
           fontFamily: 'monospace',
         )),
         bottom: TabBar(
+          isScrollable: true,
           controller: _tabs,
           indicatorColor: _cyan,
           labelColor: _cyan,
