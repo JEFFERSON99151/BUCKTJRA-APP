@@ -11,7 +11,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: bucktjra-v4-android-${{ github.ref }}
+  group: bucktjra-v5-android-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
