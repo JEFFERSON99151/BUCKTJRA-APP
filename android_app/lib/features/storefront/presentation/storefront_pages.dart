@@ -875,8 +875,8 @@ class _ProductPageState extends ConsumerState<ProductPage> {
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.product;
     final store = ref.watch(storeProvider);
+    final p = store.catalogProducts.firstWhere((item) => item.id == widget.product.id, orElse: () => widget.product);
     final selectedVariant = p.variantNamed(variant);
     return Scaffold(
       appBar: AppBar(title: const Text('Detalhes do produto'), actions: [
