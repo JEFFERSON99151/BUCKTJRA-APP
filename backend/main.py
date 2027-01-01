@@ -187,7 +187,8 @@ def checkout(request: CheckoutRequest, db: Session = Depends(get_db)) -> dict[st
             if coupon_value is None:
                 raise HTTPException(status_code=422, detail="Invalid coupon")
             discount = subtotal * int(coupon_value) / 100 if int(coupon_value) > 0 else (min(subtotal, float(-int(coupon_value))) if subtotal >= 200 else 0.0)
-        total = max(0.0, subtotal - discount + (0 if state.get("flash_free_shipping") else request.shipping))
+        server_shipping = 0.0 if state.get("flash_free_shipping") or subtotal >= 199 else 19.90
+        total = max(0.0, subtotal - discount + server_shipping)
         for item in normalized:
             product_id = item["product_id"]
             product = products[product_id]
@@ -204,7 +205,7 @@ def checkout(request: CheckoutRequest, db: Session = Depends(get_db)) -> dict[st
         receipt = {"order_id": order_id, "tracking_code": tracking, "created_at": datetime.now(timezone.utc).isoformat(),
                    "customer_name": request.customer_name, "address": request.address, "items": normalized,
                    "subtotal": round(subtotal, 2), "discount": round(discount, 2),
-                   "shipping": 0 if state.get("flash_free_shipping") else request.shipping, "total": round(total, 2),
+                   "shipping": round(server_shipping, 2), "total": round(total, 2),
                    "payment_method": request.payment_method, "status": "Pedido recebido", "delivery_note": request.delivery_note}
         db.add(Order(id=order_id, tracking_code=tracking, payload=receipt, status="Pedido recebido"))
         db.commit()
