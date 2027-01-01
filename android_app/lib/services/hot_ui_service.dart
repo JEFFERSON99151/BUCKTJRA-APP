@@ -133,7 +133,7 @@ class HotUiService extends ChangeNotifier {
       if (sha == null) throw const FormatException('SHA do live_config.json não retornado.');
       final body = <String, dynamic>{
         'message': 'chore(store): publish Overlord live configuration',
-        'content': base64Encode(utf8.encode(const JsonEncoder.withIndent('  ').convert(next.toJson()))),
+        'content': base64Encode(utf8.encode(JsonEncoder.withIndent('  ').convert(next.toJson()))),
         'sha': sha,
       };
       await _dio.put<Object?>(endpoint, data: body, options: Options(headers: auth));
