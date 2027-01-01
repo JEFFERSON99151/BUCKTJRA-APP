@@ -154,10 +154,10 @@ class _StoreShellState extends ConsumerState<StoreShell> {
         ),
       ),
       appBar: AppBar(title: GestureDetector(onTap: _onLogoTap, child: const Text('BUCKTJRA', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2))), actions: [
-        IconButton(tooltip: 'Buscar produtos', onPressed: () { store.feedback(); showSearch(context: context, delegate: ProductSearch()); }, icon: const Icon(Icons.search)),
+        IconButton(tooltip: 'Buscar produtos', onPressed: () { store.feedback(); showSearch(context: context, delegate: ProductSearch(items: store.catalogProducts)); }, icon: const Icon(Icons.search)),
         IconButton(tooltip: 'Configurações', onPressed: () { store.feedback(); Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsPage())); }, icon: const Icon(Icons.settings_outlined)),
       ]),
-      body: IndexedStack(index: tab, children: pages),
+      body: store.maintenanceMode ? const _MaintenanceScreen() : IndexedStack(index: tab, children: pages),
       bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: go, destinations: const [
         NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Início'),
         NavigationDestination(icon: Icon(Icons.grid_view), label: 'Categorias'),
@@ -166,6 +166,25 @@ class _StoreShellState extends ConsumerState<StoreShell> {
       ]),
     );
   }
+}
+
+class _MaintenanceScreen extends StatelessWidget {
+  const _MaintenanceScreen();
+  @override
+  Widget build(BuildContext context) => const Center(
+    child: Padding(
+      padding: EdgeInsets.all(28),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.construction_rounded, size: 54, color: Color(0xFF8B5CF6)),
+        SizedBox(height: 16),
+        Text('LOJA EM MANUTENÇÃO', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+        SizedBox(height: 8),
+        Text('Estamos preparando melhorias. Volte em instantes.', textAlign: TextAlign.center),
+        SizedBox(height: 28),
+        Text('Desenvolvido por Jefferson Rhuan de Andrade', style: TextStyle(fontSize: 10, color: Colors.grey)),
+      ]),
+    ),
+  );
 }
 
 class HomePage extends ConsumerStatefulWidget {
@@ -217,6 +236,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           },
         ),
         _HeroCarousel(
+          items: store.catalogProducts,
           onOpenProduct: (product) {
             store.feedback('menu.wav');
             Navigator.push(
@@ -253,7 +273,7 @@ class _HomePageState extends ConsumerState<HomePage> {
             child: const Text('Ver todos'),
           ),
         ),
-        ProductGrid(items: products.take(6).toList()),
+        ProductGrid(items: store.catalogProducts.take(6).toList()),
         const SizedBox(height: 18),
         Card(
           child: ListTile(
@@ -307,8 +327,9 @@ class _HeroCampaign {
 }
 
 class _HeroCarousel extends StatefulWidget {
-  const _HeroCarousel({required this.onOpenProduct});
+  const _HeroCarousel({required this.items, required this.onOpenProduct});
 
+  final List<Product> items;
   final ValueChanged<Product> onOpenProduct;
 
   @override
@@ -380,9 +401,9 @@ class _HeroCarouselState extends State<_HeroCarousel> {
   }
 
   Product _featuredProduct(_HeroCampaign campaign) {
-    return products.firstWhere(
+    return widget.items.firstWhere(
       (product) => product.category == campaign.category,
-      orElse: () => products.first,
+      orElse: () => widget.items.first,
     );
   }
 
@@ -739,7 +760,8 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   @override void initState() { super.initState(); category = widget.category ?? 'Todos'; }
   @override void dispose() { _minPrice.dispose(); _maxPrice.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) {
-    final items = [...products, ...ref.watch(storeProvider).sellerProducts].where((p) =>
+    final store = ref.watch(storeProvider);
+    final items = store.catalogProducts.where((p) =>
       (category == 'Todos' || p.category == category) &&
       ('${p.name} ${p.category} ${p.description}'.toLowerCase().contains(query.toLowerCase())) &&
       (minPrice == null || p.price >= minPrice!) &&
@@ -979,10 +1001,12 @@ class _ProductPageState extends ConsumerState<ProductPage> {
 }
 
 class ProductSearch extends SearchDelegate<Product?> {
+  ProductSearch({required this.items});
+  final List<Product> items;
   @override String get searchFieldLabel=>'Buscar produtos';
   @override List<Widget>? buildActions(BuildContext context)=>[IconButton(onPressed:()=>query='',icon:const Icon(Icons.clear))];
   @override Widget? buildLeading(BuildContext context)=>IconButton(onPressed:()=>close(context,null),icon:const Icon(Icons.arrow_back));
-  List<Product> get results=>products.where((p)=>('${p.name} ${p.category} ${p.description}').toLowerCase().contains(query.toLowerCase())).toList();
+  List<Product> get results=>items.where((p)=>('${p.name} ${p.category} ${p.description}').toLowerCase().contains(query.toLowerCase())).toList();
   @override Widget buildResults(BuildContext context)=>_results(context);
   @override Widget buildSuggestions(BuildContext context)=>_results(context);
   Widget _results(BuildContext context)=>ListView(children:results.map((p)=>ListTile(leading:Icon(p.icon),title:Text(p.name),subtitle:Text('R\$ ${p.price.toStringAsFixed(2)}'),onTap:()=>close(context,p))).toList());
