@@ -1,6 +1,7 @@
 import 'dart:convert';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class HotUiConfig {
@@ -11,6 +12,7 @@ class HotUiConfig {
     this.bannerSubtitle = '',
     this.discountPercent = 0,
   });
+
   final String accentHex;
   final String announcement;
   final String bannerTitle;
@@ -45,9 +47,16 @@ class HotUiConfig {
 }
 
 class HotUiService extends ChangeNotifier {
-  static const configUrl =
+  static const String configUrl =
       'https://raw.githubusercontent.com/JEFFERSON99151/BUCKTJRA-APP/main/live_config.json';
-  static const _cacheKey = 'bucktjra_hot_ui_config_v1';
+  static const String _cacheKey = 'bucktjra_hot_ui_config_v1';
+
+  final Dio _dio = Dio(BaseOptions(
+    connectTimeout: const Duration(seconds: 10),
+    receiveTimeout: const Duration(seconds: 12),
+    headers: const {'Accept': 'application/json', 'User-Agent': 'BUCKTJRA-App'},
+  ));
+
   HotUiConfig _config = const HotUiConfig();
   bool _syncing = false;
   String? _lastError;
@@ -76,26 +85,28 @@ class HotUiService extends ChangeNotifier {
     _lastError = null;
     notifyListeners();
     try {
-      final response = await http.get(Uri.parse(configUrl),
-        headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 12));
-      if (response.statusCode != 200) {
-        throw http.ClientException('HTTP ${response.statusCode}');
-      }
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map<String, dynamic>) {
-        throw const FormatException('Configuração remota inválida.');
-      }
-      final next = HotUiConfig.fromJson(decoded);
+      final response = await _dio.get<Object?>(configUrl);
+      final decoded = response.data is String
+          ? jsonDecode(response.data as String)
+          : response.data;
+      if (decoded is! Map) throw const FormatException('Configuração remota inválida.');
+      final next = HotUiConfig.fromJson(Map<String, dynamic>.from(decoded));
       final preferences = await SharedPreferences.getInstance();
       await preferences.setString(_cacheKey, jsonEncode(next.toJson()));
       _config = next;
       return true;
-    } catch (error) {
-      _lastError = error.toString();
+    } catch (exception) {
+      _lastError = exception.toString();
       return false;
     } finally {
       _syncing = false;
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    _dio.close(force: true);
+    super.dispose();
   }
 }
