@@ -38,7 +38,7 @@ void main() {
     });
 
     test('controller applies coupon and keeps cart quantity within stock', () async {
-      final store = StoreController()..sound = false;
+      final store = StoreController(initializeRemote: false)..sound = false;
       final product = products.first.copyWith(stock: 2);
       store.add(product);
       store.add(product);
@@ -51,7 +51,7 @@ void main() {
     });
 
     test('controller completes local checkout when transactional API is not configured', () async {
-      final store = StoreController()
+      final store = StoreController(initializeRemote: false)
         ..sound = false
         ..profileName = 'Cliente de teste';
       store.add(products.first);
