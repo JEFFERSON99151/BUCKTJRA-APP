@@ -22,12 +22,14 @@ class CartLine {
 }
 
 class StoreController extends ChangeNotifier {
-  StoreController({bool initializeRemote = true}) {
+  StoreController({bool initializeRemote = true, bool useTransactionalApi = true})
+      : _useTransactionalApi = useTransactionalApi {
     _hotUi.addListener(_syncHotUiFlags);
     _load();
     if (initializeRemote) _hotUi.initialize();
   }
   final HotUiService _hotUi = HotUiService();
+  final bool _useTransactionalApi;
 
   void _syncHotUiFlags() {
     final config = _hotUi.config;
@@ -223,7 +225,7 @@ class StoreController extends ChangeNotifier {
     double? longitude,
   }) async {
     if (cart.isEmpty || address.trim().isEmpty) return null;
-    final remoteOrder = StoreSyncService.instance.hasTransactionalApi
+    final remoteOrder = _useTransactionalApi && StoreSyncService.instance.hasTransactionalApi
         ? await StoreSyncService.instance.checkout(
             customerName: profileName.trim().isEmpty ? 'Cliente BUCKTJRA' : profileName.trim(),
             address: address.trim(),
