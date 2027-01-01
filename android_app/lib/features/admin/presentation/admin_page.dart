@@ -965,7 +965,7 @@ class _AdminPageState extends ConsumerState<AdminPage> with SingleTickerProvider
           DropdownButtonFormField<String>(
             value: _selectedProductId,
             decoration: const InputDecoration(labelText: 'Produto'),
-            items: store.catalogProducts.map((item) => DropdownMenuItem(value: item.id, child: Text(item.name, overflow: TextOverflow.ellipsis))).toList(),
+            items: store.catalogProducts.where((item) => !item.id.startsWith('seller-')).map((item) => DropdownMenuItem(value: item.id, child: Text(item.name, overflow: TextOverflow.ellipsis))).toList(),
             onChanged: (id) {
               if (id == null) return;
               final product = store.catalogProducts.firstWhere((item) => item.id == id);
