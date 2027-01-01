@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:archive/archive.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -31,6 +32,13 @@ class OtaUpdaterService extends ChangeNotifier {
 
   OtaRelease? latestRelease;
   List<Map<String, dynamic>> workflowRuns = const [];
+
+  Map<String, dynamic>? get latestActionsBuild {
+    final eligible = workflowRuns.where((run) =>
+      (run['path'] as String? ?? '').endsWith('build_release_apk.yml') && run['conclusion'] == 'success').toList();
+    eligible.sort((a, b) => (b['created_at'] as String? ?? '').compareTo(a['created_at'] as String? ?? ''));
+    return eligible.isEmpty ? null : eligible.first;
+  }
   bool checking = false;
   bool loadingRuns = false;
   bool downloading = false;
@@ -102,6 +110,54 @@ class OtaUpdaterService extends ChangeNotifier {
     }
   }
 
+  Future<String?> downloadLatestActionsBuild(String token) async {
+    final run = latestActionsBuild;
+    if (run == null) { error = 'Nenhum build APK concluído com sucesso foi encontrado.'; notifyListeners(); return null; }
+    final artifactsUrl = run['artifacts_url'] as String?;
+    if (artifactsUrl == null || token.trim().isEmpty) {
+      error = 'Token GitHub e URL de artefatos são necessários para baixar o APK do Actions.';
+      notifyListeners(); return null;
+    }
+    downloading = true; progress = 0; error = null;
+    status = 'Localizando artefato APK do GitHub Actions...'; notifyListeners();
+    try {
+      final auth = <String, String>{
+        'Authorization': 'Bearer ' + token.trim(),
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      };
+      final artifactsResponse = await _dio.get<Map<String, dynamic>>(artifactsUrl, options: Options(headers: auth));
+      final rawArtifacts = artifactsResponse.data?['artifacts'];
+      if (rawArtifacts is! List) throw const FormatException('Lista de artefatos inválida.');
+      final matching = rawArtifacts.whereType<Map>().where((item) =>
+        (item['name'] as String? ?? '').startsWith('BUCKTJRA-APP-android-') && item['expired'] != true).toList();
+      if (matching.isEmpty) throw const HttpException('O build não possui artefato APK disponível ou ele expirou.');
+      matching.sort((a, b) => (b['created_at'] as String? ?? '').compareTo(a['created_at'] as String? ?? ''));
+      final artifactId = matching.first['id'];
+      if (artifactId == null) throw const FormatException('ID do artefato ausente.');
+      final zipResponse = await _dio.get<List<int>>(
+        repository + '/actions/artifacts/' + artifactId.toString() + '/zip',
+        options: Options(headers: auth, responseType: ResponseType.bytes),
+      );
+      final bytes = zipResponse.data;
+      if (bytes == null || bytes.isEmpty) throw const HttpException('Download do artefato vazio.');
+      final archive = ZipDecoder().decodeBytes(bytes);
+      ArchiveFile? apk;
+      for (final entry in archive) { if (entry.isFile && entry.name.toLowerCase().endsWith('.apk')) { apk = entry; break; } }
+      if (apk == null) throw const HttpException('O artefato não contém APK.');
+      final directory = await getExternalStorageDirectory() ?? await getApplicationDocumentsDirectory();
+      final file = File(directory.path + '/bucktjra-actions-' + (run['run_number']?.toString() ?? 'latest') + '.apk');
+      await file.writeAsBytes(apk.content as List<int>, flush: true);
+      if (await file.length() == 0) throw const FileSystemException('APK extraído vazio.');
+      status = 'APK do GitHub Actions baixado. Abrindo instalador...'; notifyListeners();
+      final result = await OpenFilex.open(file.path, type: 'application/vnd.android.package-archive');
+      if (result.type != ResultType.done) throw FileSystemException('Falha ao abrir instalador: ' + result.message);
+      status = 'APK do Actions pronto. Confirme a instalação no Android.';
+      return file.path;
+    } catch (exception) {
+      error = exception.toString(); status = 'Falha ao baixar APK do Actions'; return null;
+    } finally { downloading = false; notifyListeners(); }
+  }
   Future<String?> downloadAndInstall() async {
     final release = latestRelease ?? await checkForUpdate();
     if (release == null) return null;
