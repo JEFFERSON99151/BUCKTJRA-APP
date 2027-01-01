@@ -39,7 +39,7 @@ jobs:
 
       - name: Generate and verify product assets
         run: |
-          python -m pip install --upgrade pip Pillow numpy
+          python -m pip install --upgrade pip Pillow numpy numpy
           python scripts/generate_assets.py --output media_pipeline/output --app-assets android_app/assets
           python media_pipeline/generate_sfx.py --output media_pipeline/output/sounds
           mkdir -p android_app/assets/sounds
