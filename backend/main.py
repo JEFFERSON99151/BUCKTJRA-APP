@@ -150,7 +150,8 @@ def update_store(update: AdminUpdate, db: Session = Depends(get_db)) -> dict[str
 @app.post("/api/orders/checkout")
 def checkout(request: CheckoutRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
     try:
-        state = current_state(db)
+        locked_row = db.scalar(select(StoreState).where(StoreState.id == 1).with_for_update())
+        state = dict(locked_row.payload) if locked_row is not None else current_state(db)
         if state.get("maintenance_mode"):
             raise HTTPException(status_code=503, detail="Store is under maintenance")
         products = {str(item.get("id")): item for item in state.get("products", []) if isinstance(item, dict)}
@@ -174,7 +175,7 @@ def checkout(request: CheckoutRequest, db: Session = Depends(get_db)) -> dict[st
             coupon_value = state.get("coupons", {}).get(request.coupon.upper())
             if coupon_value is None:
                 raise HTTPException(status_code=422, detail="Invalid coupon")
-            discount = subtotal * int(coupon_value) / 100 if int(coupon_value) > 0 else min(subtotal, float(-int(coupon_value)))
+            discount = subtotal * int(coupon_value) / 100 if int(coupon_value) > 0 else (min(subtotal, float(-int(coupon_value))) if subtotal >= 200 else 0.0)
         total = max(0.0, subtotal - discount + (0 if state.get("flash_free_shipping") else request.shipping))
         for item in normalized:
             product_id = item["product_id"]
