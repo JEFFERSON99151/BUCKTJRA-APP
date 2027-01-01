@@ -53,8 +53,13 @@ jobs:
           assert len(files) == 240, f'Expected 240 images, got {len(files)}'
           for path in files:
               with Image.open(path) as image:
-                  assert image.format == 'WEBP' and image.size == (900, 900), path\n              assert path.stat().st_size > 15 * 1024, f'Image too small: {path}'
-          manifest = json.loads(Path('android_app/assets/product_photo_sources.json').read_text())\n          assert len(manifest) == 240\n          assert all(item.get('source', '').startswith('https://') for item in manifest)\n          assert all(item.get('commons_title') for item in manifest)\n          print('Verified 240 real Wikimedia product photographs: 900x900 WebP, >15 KB, with source manifest')
+                  assert image.format == 'WEBP' and image.size == (900, 900), path
+              assert path.stat().st_size > 15 * 1024, f'Image too small: {path}'
+          manifest = json.loads(Path('android_app/assets/product_photo_sources.json').read_text())
+          assert len(manifest) == 240
+          assert all(item.get('source', '').startswith('https://') for item in manifest)
+          assert all(item.get('commons_title') for item in manifest)
+          print('Verified 240 real Wikimedia product photographs: 900x900 WebP, >15 KB, with source manifest')
           PY
           test -s android_app/assets/images/bucktjra_hero_4k.webp
           for asset in tap.wav menu.wav cart_add.wav cart_add_chime.wav success.wav alert.wav checkout_success.wav color_whoosh.wav ui_tap.wav; do
