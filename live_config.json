@@ -5,5 +5,11 @@
   "promo_banner_subtitle": "Interface sincronizada ao vivo com GitHub + Termux",
   "flash_discount_percent": 15,
   "maintenance_mode": false,
-  "secret_announcement": "Núcleo Neural conectado. Toque 5x no logo BUCKTJRA para abrir o Console Overlord."
+  "secret_announcement": "Núcleo Neural conectado. Toque 5x no logo BUCKTJRA para abrir o Console Overlord.",
+  "flash_free_shipping": false,
+  "coupons": {
+    "BUCKT10": 10,
+    "JRAVIP": -30
+  },
+  "catalog_overrides": {}
 }
