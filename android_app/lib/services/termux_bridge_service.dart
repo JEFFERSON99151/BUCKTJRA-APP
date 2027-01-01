@@ -57,12 +57,16 @@ class TermuxBridgeService {
       headers: {'Content-Type': 'application/json'},
     ).timeout(const Duration(seconds: 45));
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw http.ClientException('Ponte respondeu HTTP \${response.statusCode}: \${response.body}');
+      throw http.ClientException('Ponte respondeu HTTP ' + response.statusCode.toString() + ': ' + response.body);
     }
     return response.body;
   }
 
-  static const String setupScript = r'''mkdir -p "$HOME/BUCKTJRA-APP"
+  static const String setupScript = r'''pkg install -y python git
+if [ ! -d "$HOME/BUCKTJRA-APP/.git" ]; then
+  git clone https://github.com/JEFFERSON99151/BUCKTJRA-APP.git "$HOME/BUCKTJRA-APP"
+fi
+cd "$HOME/BUCKTJRA-APP" && git pull --ff-only origin main
 cat > "$HOME/BUCKTJRA-APP/termux_bridge.py" <<'PY'
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from datetime import datetime, timezone
@@ -111,6 +115,5 @@ if __name__ == "__main__":
     print(f"BUCKTJRA bridge listening on http://{HOST}:{PORT}")
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
 PY
-cd "$HOME/BUCKTJRA-APP" 2>/dev/null && git pull --ff-only origin main || true
 python3 "$HOME/BUCKTJRA-APP/termux_bridge.py"''';
 }
