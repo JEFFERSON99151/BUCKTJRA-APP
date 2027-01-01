@@ -979,7 +979,7 @@ class _ProductPageState extends ConsumerState<ProductPage> {
           )),
           const SizedBox(height: 22),
           const Text('Frete estimado', style: TextStyle(fontWeight: FontWeight.bold)),
-          const Text('Frete calculado no checkout: grátis a partir de R\$ 199,00; caso contrário, R\$ 19,90.'),
+          Text(store.flashFreeShipping ? 'Frete grátis relâmpago ativo para este pedido.' : 'Frete calculado no checkout: grátis a partir de R\$ 199,00; caso contrário, R\$ 19,90.'),
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: p.stock <= 0 ? null : () {
