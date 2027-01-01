@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "updated_at": "2027-01-01T02:25:57.457Z",
+  "accent_hex": "#8B5CF6",
+  "secret_announcement": "",
+  "promo_banner_title": "BUCKTJRA — ofertas ao vivo",
+  "promo_banner_subtitle": "Confira o catálogo e as novidades.",
+  "flash_discount_percent": 0,
+  "maintenance_mode": false,
+  "flash_free_shipping": false,
+  "coupons": {
+    "BUCKT10": 10,
+    "JRAVIP": -30
+  },
+  "catalog_overrides": {},
+  "products": [
+    {
+      "id": "e01",
+      "name": "Fone Bluetooth Wave Pro",
+      "price": 329.9,
+      "stock": 99
+    },
+    {
+      "id": "e02",
+      "name": "Smartwatch Active Ultra",
+      "price": 449.9,
+      "stock": 99
+    },
+    {
+      "id": "e03",
+      "name": "Caixa de Som Pulse 360",
+      "price": 219.9,
+      "stock": 99
+    },
+    {
+      "id": "e04",
+      "name": "Carregador GaN USB-C 65W",
+      "price": 139.9,
+      "stock": 99
+    },
+    {
+      "id": "e05",
+      "name": "Suporte Articulado Alumínio",
+      "price": 89.9,
+      "stock": 99
+    },
+    {
+      "id": "c01",
+      "name": "Luminária Minimalista Aura",
+      "price": 189.9,
+      "stock": 99
+    },
+    {
+      "id": "s01",
+      "name": "Tênis Running Velocity X",
+      "price": 359.9,
+      "stock": 99
+    },
+    {
+      "id": "a01",
+      "name": "Mochila Executiva TechShield",
+      "price": 249.9,
+      "stock": 99
+    },
+    {
+      "id": "m01",
+      "name": "Óculos de Sol Aviador Carbon",
+      "price": 129.9,
+      "stock": 99
+    },
+    {
+      "id": "c02",
+      "name": "Garrafa Térmica Smart Hydro",
+      "price": 119.9,
+      "stock": 99
+    }
+  ]
+}
