@@ -23,3 +23,15 @@
 - `android_app/assets/sounds/.gitkeep`
 - `android_app/assets/videos/.gitkeep`
 - `android_app/assets/videos/README.txt`
+
+
+## Infraestrutura V4.1
+- `backend/main.py` — FastAPI, estado global, checkout transacional e rastreamento.
+- `backend/requirements.txt` — dependências Python do serviço.
+- `backend/Dockerfile` — imagem de produção.
+- `render.yaml` — serviço web Render e banco PostgreSQL.
+- `store_config/live_store_state.json` — snapshot público sem credenciais.
+- `android_app/lib/services/store_sync_service.dart` — API, snapshot e cache SQLite.
+- `android_app/lib/services/hot_ui_service.dart` — aplicação do estado visual e catálogo remoto.
+- `android_app/test/store_sync_test.dart` — testes de estado global, cupom, carrinho, checkout local e AdminPage.
+- `.github/workflows/android.yml` — validação e publicação do APK oficial.
