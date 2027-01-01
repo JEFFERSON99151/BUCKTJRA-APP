@@ -14,7 +14,7 @@ final storeProvider = ChangeNotifierProvider<StoreController>((ref) => StoreCont
 
 class CartLine {
   CartLine(this.product, this.quantity, {this.variant = ''});
-  final Product product;
+  Product product;
   int quantity;
   final String variant;
 }
@@ -23,6 +23,11 @@ class StoreController extends ChangeNotifier {
   StoreController() { _load(); }
   final Map<String, CartLine> cart = {};
   final List<Product> sellerProducts = [];
+  final List<Product> _catalogProducts = List<Product>.from(products);
+  final Map<String, int> coupons = {'BUCKT10': 10, 'JRAVIP': -30};
+  bool maintenanceMode = false;
+  bool flashFreeShipping = false;
+  List<Product> get catalogProducts => List.unmodifiable([..._catalogProducts, ...sellerProducts]);
   final List<LocalOrder> orders = [];
   final AudioPlayer _audio = AudioPlayer();
   ThemeMode themeMode = ThemeMode.dark;
@@ -40,6 +45,35 @@ class StoreController extends ChangeNotifier {
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
     themeName = p.getString('theme') ?? 'Escuro OLED';
+    maintenanceMode = p.getBool('store_maintenance_mode') ?? false;
+    flashFreeShipping = p.getBool('store_flash_free_shipping') ?? false;
+    final savedCoupons = p.getString('store_admin_coupons');
+    if (savedCoupons != null) {
+      try {
+        final decoded = jsonDecode(savedCoupons);
+        if (decoded is Map) {
+          coupons..clear()..addAll(decoded.map((key, value) => MapEntry(key.toString(), (value as num).toInt())));
+        }
+      } catch (_) { /* Keep the built-in coupon set if saved data is invalid. */ }
+    }
+    final savedCatalog = p.getString('store_catalog_overrides');
+    if (savedCatalog != null) {
+      try {
+        final decoded = jsonDecode(savedCatalog);
+        if (decoded is List) {
+          for (final entry in decoded.whereType<Map>()) {
+            final id = entry['id'] as String?;
+            final index = _catalogProducts.indexWhere((item) => item.id == id);
+            if (index < 0) continue;
+            final current = _catalogProducts[index];
+            _catalogProducts[index] = current.copyWith(
+              price: (entry['price'] as num?)?.toDouble(),
+              stock: (entry['stock'] as num?)?.toInt(),
+            );
+          }
+        }
+      } catch (_) { /* Keep the bundled catalog if saved data is invalid. */ }
+    }
     favoriteProductIds.addAll(p.getStringList('favorite_product_ids') ?? const <String>[]);
     profileName = p.getString('profile_name') ?? '';
     profileEmail = p.getString('profile_email') ?? '';
@@ -55,7 +89,7 @@ class StoreController extends ChangeNotifier {
       final productId = idSeparator < 0 ? savedKey : savedKey.substring(0, idSeparator);
       final selectedVariant = idSeparator < 0 ? '' : savedKey.substring(idSeparator + 1);
       Product? product;
-      for (final item in products) {
+      for (final item in _catalogProducts) {
         if (item.id == productId) {
           product = item;
           break;
@@ -93,6 +127,7 @@ class StoreController extends ChangeNotifier {
     }
   }
   void add(Product product, [String variant = '']) {
+    if (product.stock <= 0) return;
     final key = '${product.id}:$variant';
     if (cart.containsKey(key)) {
       cart[key]!.quantity++;
@@ -120,12 +155,18 @@ class StoreController extends ChangeNotifier {
     await p.setStringList('cart', cart.entries.map((e) => '${e.key}|${e.value.quantity}').toList());
   }
   double get subtotal => cart.values.fold(0, (v, l) => v + l.product.price * l.quantity);
-  double get discount => coupon == 'BUCKT10' ? subtotal * .10 : coupon == 'JRAVIP' ? (subtotal >= 200 ? 30 : 0) : 0;
-  double get shipping => subtotal == 0 || subtotal >= 199 ? 0 : 19.90;
+  double get discount {
+    final value = coupons[coupon];
+    if (value == null) return 0;
+    if (value > 0) return subtotal * value / 100;
+    return subtotal >= 200 ? -value.toDouble() : 0;
+  }
+  double get shipping => subtotal == 0 || subtotal >= 199 || flashFreeShipping ? 0 : 19.90;
   double get total => (subtotal - discount + shipping).clamp(0, double.infinity).toDouble();
   bool applyCoupon(String value) {
     coupon = value.trim().toUpperCase();
-    final ok = coupon == 'BUCKT10' || (coupon == 'JRAVIP' && subtotal >= 200);
+    final value = coupons[coupon];
+    final ok = value != null && (value > 0 || subtotal >= 200);
     if (!ok) { coupon = ''; }
     notifyListeners(); return ok;
   }
@@ -238,6 +279,65 @@ class StoreController extends ChangeNotifier {
   Future<void> setSound(bool value) async { sound = value; await _save(); notifyListeners(); }
   Future<void> setHaptics(bool value) async { haptics = value; await _save(); notifyListeners(); }
   Future<void> setVolume(double value) async { volume = value; await _save(); notifyListeners(); }
+  Future<void> setMaintenanceMode(bool value) async {
+    maintenanceMode = value;
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('store_maintenance_mode', value);
+    notifyListeners();
+  }
+
+  Future<void> setFlashFreeShipping(bool value) async {
+    flashFreeShipping = value;
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('store_flash_free_shipping', value);
+    notifyListeners();
+  }
+
+  Future<void> saveCoupon(String code, int percent) async {
+    final normalized = code.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z0-9_-]{3,20}
+    sellerProducts.add(Product('seller-${DateTime.now().microsecondsSinceEpoch}',name,category,price,price,5,'Produto cadastrado localmente pelo vendedor.',Icons.inventory_2));
+    notifyListeners();
+  }
+  @override
+  void dispose() { _audio.dispose(); super.dispose(); }
+}
+).hasMatch(normalized) || percent < 1 || percent > 90) {
+      throw ArgumentError('Informe um código válido e desconto entre 1% e 90%.');
+    }
+    coupons[normalized] = percent;
+    final p = await SharedPreferences.getInstance();
+    await p.setString('store_admin_coupons', jsonEncode(coupons));
+    notifyListeners();
+  }
+
+  Future<void> removeCoupon(String code) async {
+    final normalized = code.trim().toUpperCase();
+    if (normalized == 'BUCKT10' || normalized == 'JRAVIP') {
+      throw ArgumentError('Os cupons padrão não podem ser removidos.');
+    }
+    coupons.remove(normalized);
+    final p = await SharedPreferences.getInstance();
+    await p.setString('store_admin_coupons', jsonEncode(coupons));
+    notifyListeners();
+  }
+
+  Future<void> updateCatalogProduct(String id, {required double price, required int stock}) async {
+    if (price <= 0 || stock < 0) throw ArgumentError('Preço deve ser positivo e estoque não pode ser negativo.');
+    final index = _catalogProducts.indexWhere((item) => item.id == id);
+    if (index < 0) throw ArgumentError('Produto não encontrado.');
+    final updated = _catalogProducts[index].copyWith(price: price, stock: stock);
+    _catalogProducts[index] = updated;
+    for (final line in cart.values.where((line) => line.product.id == id)) {
+      line.product = updated;
+    }
+    final p = await SharedPreferences.getInstance();
+    await p.setString('store_catalog_overrides', jsonEncode(
+      _catalogProducts.map((item) => {'id': item.id, 'price': item.price, 'stock': item.stock}).toList(),
+    ));
+    notifyListeners();
+  }
+
   void addSellerProduct(String name, double price, String category) {
     sellerProducts.add(Product('seller-${DateTime.now().microsecondsSinceEpoch}',name,category,price,price,5,'Produto cadastrado localmente pelo vendedor.',Icons.inventory_2));
     notifyListeners();
