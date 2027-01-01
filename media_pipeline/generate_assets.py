@@ -173,7 +173,6 @@ def main() -> None:
     for index, product in enumerate(products, 1):
         category = category_for(product)
         name = str(product.get("name", ""))
-        specific = next((terms for key, terms in PRODUCT_TERMS.items() if key in name.lower()), "")
         candidates = libraries[category]
         # Rotate through distinct Commons results to avoid repeating one image for a department.
         start = counters[category] % len(candidates)
@@ -194,7 +193,8 @@ def main() -> None:
         if chosen is None:
             raise SystemExit(f"Could not obtain a valid real photo for {product['id']} ({category}); refusing geometric fallback")
 
-        if not any(item["source"]["url"] == chosen["url"] for item in successful[category]):
+        reused_photo = not any(item["source"]["url"] == chosen["url"] for item in successful[category]) is False
+        if not reused_photo:
             successful[category].append({"source": chosen, "path": dest})
         with Image.open(dest) as image:
             if image.format != "WEBP" or image.size != SIZE or dest.stat().st_size <= MIN_BYTES:
@@ -205,10 +205,7 @@ def main() -> None:
             "product_id": product["id"], "product_name": name, "category": category,
             "file": f"products/{dest.name}", "source": chosen["url"],
             "commons_title": chosen["title"], "license": chosen["license"],
-            "artist": chosen["artist"], "fallback_reused": any(
-                item["source"]["url"] == chosen["url"] and item["path"] != dest
-                for item in successful[category]
-            ),
+            "artist": chosen["artist"], "fallback_reused": reused_photo,
         })
         if index % 10 == 0:
             print(f"[photos] {index}/240 real product photographs processed")
