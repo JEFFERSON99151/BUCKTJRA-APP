@@ -125,7 +125,7 @@ class HotUiService extends ChangeNotifier {
 
   Future<bool> publish(HotUiConfig next, String token) async {
     await applyLocal(next);
-    final auth = <String, String>{'Authorization': 'Bearer $token', 'Accept': 'application/vnd.github+json'};
+    final auth = <String, String>{'Authorization': 'Bearer $token', 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'};
     try {
       final endpoint = 'https://api.github.com/repos/JEFFERSON99151/BUCKTJRA-APP/contents/live_config.json';
       final current = await _dio.get<Map<String, dynamic>>(endpoint, options: Options(headers: auth));
