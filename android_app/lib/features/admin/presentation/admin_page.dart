@@ -58,8 +58,8 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
   ];
 
   static const List<_MenuCommand> _menuCommands = [
-    _MenuCommand('01. [UI LIVE]', 'Tema, banner da home e layout', 'cd ~/BUCKTJRA-APP && git pull --ff-only origin main', Icons.palette_outlined),
-    _MenuCommand('02. [CATÁLOGO]', 'Adicionar produto ou ativar cupom', 'cd ~/BUCKTJRA-APP && git status --short', Icons.inventory_2_outlined),
+    _MenuCommand('01. [UI LIVE]', 'Tema, banner da home e layout', 'cd ~/BUCKTJRA-APP && nano live_config.json', Icons.palette_outlined),
+    _MenuCommand('02. [CATÁLOGO]', 'Adicionar produto ou ativar cupom', 'cd ~/BUCKTJRA-APP/android_app && nano lib/features/storefront/data/catalog.dart', Icons.inventory_2_outlined),
     _MenuCommand('03. [GIT SYNC]', 'Puxar atualizações e conferir arquivos', 'cd ~/BUCKTJRA-APP && git pull --ff-only origin main && git status -s', Icons.account_tree_outlined),
     _MenuCommand('04. [OTA BUILD]', 'Verificar APK e iniciar compilação', 'gh workflow run android.yml --repo JEFFERSON99151/BUCKTJRA-APP', Icons.system_update_alt),
     _MenuCommand('05. [BRIDGE 8765]', 'Testar ponte local e consultar status', 'curl -i http://127.0.0.1:8765/health', Icons.cable),
@@ -141,7 +141,7 @@ class _AdminPageState extends State<AdminPage> with SingleTickerProviderStateMix
     _log('COMANDO PREPARADO: $command');
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('Comando copiado! Pronto para colar no Termux ou executar agora.'),
+      content: Text('Comando copiado e inserido no terminal. Cole no Termux para executar.'),
     ));
   }
 
