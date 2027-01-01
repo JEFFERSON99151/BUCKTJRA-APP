@@ -1,21 +1,13 @@
 #!/usr/bin/env python3
-"""Build 240 square WebP product assets with resilient downloads and studio fallbacks."""
+"""Build 240 square WebP product assets locally, without external network dependencies."""
 from __future__ import annotations
 import argparse, json, math, random, time
 from pathlib import Path
-from urllib.request import Request, urlopen
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / "store_config" / "live_store_state.json"
-REMOTE_SOURCES = {
-    "d7-01": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=1600&q=90",
-    "d7-02": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=1600&q=90",
-    "d3-01": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1600&q=90",
-    "d8-01": "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=1600&q=90",
-    "d5-01": "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1600&q=90",
-}
 DEPT_ACCENTS = [(110,80,180),(42,118,145),(183,128,58),(95,142,104),(116,95,160),(174,92,133),(55,135,170),(145,116,80)]
 def load_font(size):
     try: return ImageFont.truetype("DejaVuSans-Bold.ttf", size)
@@ -56,19 +48,6 @@ def studio_render(product, index, path, size=1200):
     draw.text((size*.09,size*.86),label,font=load_font(27),fill=(255,255,255,235))
     draw.text((size*.09,size*.91),"BUCKTJRA  •  STUDIO SERIES",font=load_font(17),fill=(205,205,220,210))
     image.convert("RGB").save(path,"WEBP",quality=95,method=6)
-def download(url,path):
-    for attempt in range(3):
-        try:
-            req=Request(url,headers={"User-Agent":"BUCKTJRA-MediaPipeline/5.0"})
-            with urlopen(req,timeout=25) as response: raw=response.read()
-            from io import BytesIO
-            with Image.open(BytesIO(raw)) as src:
-                src.load(); side=min(src.size); left=(src.width-side)//2; top=(src.height-side)//2
-                src.crop((left,top,left+side,top+side)).resize((1200,1200),Image.Resampling.LANCZOS).convert("RGB").save(path,"WEBP",quality=95,method=6)
-            return True
-        except Exception as exc:
-            print(f"[retry {attempt+1}/3] {path.name}: {exc}"); time.sleep(1.2*(attempt+1))
-    return False
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--output",default="media_pipeline/output")
@@ -93,8 +72,7 @@ def main():
     for i,p in enumerate(products,1):
         filename=f'{p["id"]}.webp'; dest=output/filename
         if not dest.exists() or dest.stat().st_size<12000:
-            url=REMOTE_SOURCES.get(p["id"])
-            if not (url and download(url,dest)): studio_render(p,i,dest)
+            studio_render(p,i,dest)
         # Verify dimensions and re-encode any cached legacy file to required format.
         with Image.open(dest) as img:
             if img.size!=(1200,1200) or img.format!="WEBP":
