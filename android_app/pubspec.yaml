@@ -36,6 +36,7 @@ flutter:
   assets:
     - assets/images/
     - assets/images/products/
+    - assets/products/
     - assets/sounds/
     - assets/videos/
     - assets/models/
