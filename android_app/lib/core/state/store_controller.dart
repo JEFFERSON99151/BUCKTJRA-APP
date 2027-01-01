@@ -130,6 +130,7 @@ class StoreController extends ChangeNotifier {
     if (product.stock <= 0) return;
     final key = '${product.id}:$variant';
     if (cart.containsKey(key)) {
+      if (cart[key]!.quantity >= product.stock) return;
       cart[key]!.quantity++;
     } else {
       cart[key] = CartLine(product, 1, variant: variant);
@@ -146,6 +147,7 @@ class StoreController extends ChangeNotifier {
   void change(String key, int delta) {
     final line = cart[key];
     if (line == null) { return; }
+    if (delta > 0 && line.quantity >= line.product.stock) return;
     line.quantity += delta;
     if (line.quantity <= 0) { cart.remove(key); }
     notifyListeners(); _persistCart();
@@ -254,7 +256,7 @@ class StoreController extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<Product> get favoriteProducts => products
+  List<Product> get favoriteProducts => catalogProducts
       .where((product) => favoriteProductIds.contains(product.id))
       .toList(growable: false);
 
@@ -295,14 +297,8 @@ class StoreController extends ChangeNotifier {
 
   Future<void> saveCoupon(String code, int percent) async {
     final normalized = code.trim().toUpperCase();
-    if (!RegExp(r'^[A-Z0-9_-]{3,20}
-    sellerProducts.add(Product('seller-${DateTime.now().microsecondsSinceEpoch}',name,category,price,price,5,'Produto cadastrado localmente pelo vendedor.',Icons.inventory_2));
-    notifyListeners();
-  }
-  @override
-  void dispose() { _audio.dispose(); super.dispose(); }
-}
-).hasMatch(normalized) || percent < 1 || percent > 90) {
+    final validCharacters = !normalized.contains(RegExp(r'[^A-Z0-9_-]'));
+    if (normalized.length < 3 || normalized.length > 20 || !validCharacters || percent < 1 || percent > 90) {
       throw ArgumentError('Informe um código válido e desconto entre 1% e 90%.');
     }
     coupons[normalized] = percent;
@@ -328,16 +324,23 @@ class StoreController extends ChangeNotifier {
     if (index < 0) throw ArgumentError('Produto não encontrado.');
     final updated = _catalogProducts[index].copyWith(price: price, stock: stock);
     _catalogProducts[index] = updated;
-    for (final line in cart.values.where((line) => line.product.id == id)) {
-      line.product = updated;
+    final keys = cart.keys.where((key) => cart[key]?.product.id == id).toList();
+    for (final key in keys) {
+      final line = cart[key]!;
+      if (stock == 0) {
+        cart.remove(key);
+      } else {
+        line.product = updated;
+        if (line.quantity > stock) line.quantity = stock;
+      }
     }
     final p = await SharedPreferences.getInstance();
     await p.setString('store_catalog_overrides', jsonEncode(
       _catalogProducts.map((item) => {'id': item.id, 'price': item.price, 'stock': item.stock}).toList(),
     ));
+    await _persistCart();
     notifyListeners();
   }
-
   void addSellerProduct(String name, double price, String category) {
     sellerProducts.add(Product('seller-${DateTime.now().microsecondsSinceEpoch}',name,category,price,price,5,'Produto cadastrado localmente pelo vendedor.',Icons.inventory_2));
     notifyListeners();
