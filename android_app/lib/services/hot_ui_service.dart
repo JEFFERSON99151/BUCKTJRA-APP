@@ -23,6 +23,16 @@ class HotUiConfig {
   final bool maintenanceMode;
   final bool freeShipping;
 
+  HotUiConfig copyWith({String? accentHex, String? announcement, String? bannerTitle, String? bannerSubtitle, int? discountPercent, bool? maintenanceMode, bool? freeShipping}) => HotUiConfig(
+    accentHex: accentHex ?? this.accentHex,
+    announcement: announcement ?? this.announcement,
+    bannerTitle: bannerTitle ?? this.bannerTitle,
+    bannerSubtitle: bannerSubtitle ?? this.bannerSubtitle,
+    discountPercent: discountPercent ?? this.discountPercent,
+    maintenanceMode: maintenanceMode ?? this.maintenanceMode,
+    freeShipping: freeShipping ?? this.freeShipping,
+  );
+
   Color get accentColor {
     final value = int.tryParse(accentHex.replaceFirst('#', ''), radix: 16);
     return Color(0xFF000000 | (value ?? 0x8B5CF6));
