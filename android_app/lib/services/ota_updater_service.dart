@@ -66,10 +66,10 @@ class OtaUpdaterService extends ChangeNotifier {
         apkUrl: apk['browser_download_url'] as String,
         publishedAt: DateTime.tryParse(data['published_at'] as String? ?? ''),
       );
-      status = 'Release \${latestRelease!.tagName} disponível';
+      status = 'Release ${latestRelease!.tagName} disponível';
       return latestRelease;
     } on DioException catch (exception) {
-      error = 'GitHub: \${exception.response?.statusCode ?? exception.message}';
+      error = 'GitHub: ${exception.response?.statusCode ?? exception.message}';
       status = 'Falha ao consultar release';
       return null;
     } catch (exception) {
@@ -113,15 +113,15 @@ class OtaUpdaterService extends ChangeNotifier {
     try {
       final directory = await getExternalStorageDirectory() ?? await getApplicationDocumentsDirectory();
       final safeTag = release.tagName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
-      final file = File('\${directory.path}/bucktjra-$safeTag.apk');
+      final file = File('${directory.path}/bucktjra-$safeTag.apk');
       await _dio.download(
         release.apkUrl,
         file.path,
         onReceiveProgress: (received, total) {
           if (total > 0) progress = received / total;
           status = total > 0
-              ? 'Baixando \${(progress * 100).toStringAsFixed(0)}%'
-              : 'Baixando \${(received / 1048576).toStringAsFixed(1)} MB';
+              ? 'Baixando ${(progress * 100).toStringAsFixed(0)}%'
+              : 'Baixando ${(received / 1048576).toStringAsFixed(1)} MB';
           notifyListeners();
         },
         options: Options(
@@ -138,7 +138,7 @@ class OtaUpdaterService extends ChangeNotifier {
       notifyListeners();
       final result = await OpenFilex.open(file.path, type: 'application/vnd.android.package-archive');
       if (result.type != ResultType.done) {
-        throw FileSystemException('Falha ao abrir instalador: \${result.message}');
+        throw FileSystemException('Falha ao abrir instalador: ${result.message}');
       }
       status = 'Instalador aberto. Confirme no Android.';
       return file.path;
