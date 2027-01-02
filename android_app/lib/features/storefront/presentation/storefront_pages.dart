@@ -15,6 +15,7 @@ import '../../account/presentation/account_pages.dart';
 import '../../seller/presentation/seller_page.dart';
 import '../../ai_concierge/presentation/copilot_page.dart';
 import '../../settings/presentation/settings_page.dart';
+import '../../../prime_feature_pages.dart';
 
 class StoreShell extends ConsumerStatefulWidget {
   const StoreShell({super.key});
@@ -129,7 +130,11 @@ class _StoreShellState extends ConsumerState<StoreShell> {
               _menuItem(Icons.shopping_bag_outlined, 'Carrinho / Checkout expresso', () { Navigator.pop(context); go(2); }),
               _menuItem(Icons.store_mall_directory_outlined, 'Seller Hub', () {
                 Navigator.pop(context);
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const SellerPage()));
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const SellerPrimePage()));
+              }),
+              _menuItem(Icons.map_outlined, 'GPS Tático / Mapas HD', () {
+                Navigator.pop(context);
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const NavigationPrimePage()));
               }),
               _menuItem(Icons.auto_awesome, 'BUCKTJRA Copilot', () {
                 Navigator.pop(context);
@@ -982,6 +987,14 @@ class _ProductPageState extends ConsumerState<ProductPage> {
             Text(selectedVariant?.name ?? 'Selecione uma das cinco cores', style: Theme.of(context).textTheme.bodySmall),
           ],
           const SizedBox(height: 22),
+          Card(child: ListTile(
+            leading: const Icon(Icons.science_outlined),
+            title: const Text('Laboratório de Inovação'),
+            subtitle: const Text('Raio-X técnico, negociação e cápsula do tempo.'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => InnovationPrimePage(product: p))),
+          )),
+          const SizedBox(height: 18),
           const Text('Especificações técnicas', style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           ...p.specifications.map((item) => Padding(

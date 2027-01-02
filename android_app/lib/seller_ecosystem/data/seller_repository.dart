@@ -31,6 +31,11 @@ class SellerRepository {
     if (sellerId.isEmpty || followerId.isEmpty) throw ArgumentError('Identificadores obrigatórios.');
     await (await database).insert('seller_followers',{'seller_id':sellerId,'follower_id':followerId,'created_at':DateTime.now().toUtc().toIso8601String()},conflictAlgorithm:ConflictAlgorithm.ignore);
   }
+  Future<void> unfollow(String sellerId, String followerId) async {
+    await (await database).delete('seller_followers', where: 'seller_id=? AND follower_id=?', whereArgs: [sellerId, followerId]);
+  }
+  Future<List<Map<String,Object?>>> posts(String sellerId) async =>
+      (await database).query('seller_posts', where: 'seller_id=?', whereArgs: [sellerId], orderBy: 'created_at DESC');
   Future<int> followerCount(String sellerId) async {
     final rows=await (await database).rawQuery('SELECT COUNT(*) AS total FROM seller_followers WHERE seller_id=?',[sellerId]);
     return Sqflite.firstIntValue(rows) ?? 0;
