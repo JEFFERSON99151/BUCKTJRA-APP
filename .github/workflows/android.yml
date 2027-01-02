@@ -39,32 +39,12 @@ jobs:
 
       - name: Generate and verify product assets
         run: |
-          python -m pip install --upgrade pip Pillow numpy numpy
+          set -Eeuo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install Pillow numpy
           python scripts/generate_assets.py --output media_pipeline/output --app-assets android_app/assets
-          python media_pipeline/generate_sfx.py --output media_pipeline/output/sounds
-          mkdir -p android_app/assets/sounds
-          cp media_pipeline/output/sounds/*.wav android_app/assets/sounds/
-          test "$(find android_app/assets/products -maxdepth 1 -name '*.webp' -type f | wc -l)" -eq 240
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          from PIL import Image
-          files = list(Path('android_app/assets/products').glob('*.webp'))
-          assert len(files) == 240, f'Expected 240 images, got {len(files)}'
-          for path in files:
-              with Image.open(path) as image:
-                  assert image.format == 'WEBP' and image.size == (900, 900), path
-              assert path.stat().st_size > 15 * 1024, f'Image too small: {path}'
-          manifest = json.loads(Path('android_app/assets/product_photo_sources.json').read_text())
-          assert len(manifest) == 240
-          assert all(item.get('source', '').startswith('https://') for item in manifest)
-          assert all(item.get('commons_title') for item in manifest)
-          print('Verified 240 real Wikimedia product photographs: 900x900 WebP, >15 KB, with source manifest')
-          PY
-          test -s android_app/assets/images/bucktjra_hero_4k.webp
-          for asset in tap.wav menu.wav cart_add.wav cart_add_chime.wav success.wav alert.wav checkout_success.wav color_whoosh.wav ui_tap.wav; do
-            test -s "android_app/assets/sounds/$asset"
-          done
+          python media_pipeline/generate_sfx.py --output android_app/assets/sounds
+          python media_pipeline/verify_assets.py
           python -m json.tool store_config/live_store_state.json >/dev/null
 
       - name: Configure Flutter
