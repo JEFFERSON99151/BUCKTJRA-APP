@@ -207,7 +207,7 @@ class _InnovationPrimePageState extends State<InnovationPrimePage> {
       ]))),
       const Divider(height: 30),
       const Text('Negociação inteligente (simulação local)', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-      TextField(controller: offer, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Sua proposta (R$)')),
+      TextField(controller: offer, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Sua proposta (R\$)')),
       FilledButton(onPressed: _negotiate, child: const Text('Analisar proposta')),
       if (result.isNotEmpty) Padding(padding: const EdgeInsets.all(8), child: Text(result)),
       const Divider(height: 30),
