@@ -40,6 +40,7 @@ jobs:
       - name: Generate and verify product assets
         run: |
           set -Eeuo pipefail
+          python -m py_compile media_pipeline/generate_sfx.py media_pipeline/verify_assets.py scripts/generate_assets.py
           python -m pip install --upgrade pip
           python -m pip install Pillow numpy
           python scripts/generate_assets.py --output media_pipeline/output --app-assets android_app/assets
