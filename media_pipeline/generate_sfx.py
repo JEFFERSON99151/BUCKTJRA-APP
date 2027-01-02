@@ -54,7 +54,9 @@ def cart_chime() -> np.ndarray:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", default="android_app/assets/sounds")
-    out = Path(parser.parse_args().output)\n    if not out.is_absolute():\n        out = Path(__file__).resolve().parents[1] / out
+    out = Path(parser.parse_args().output)
+    if not out.is_absolute():
+        out = Path(__file__).resolve().parents[1] / out
     out.mkdir(parents=True, exist_ok=True)
     write_wav(out / "tap.wav", simple_tone((880.0,), .055, .16))
     write_wav(out / "menu.wav", simple_tone((523.25, 659.25), .11, .18))
