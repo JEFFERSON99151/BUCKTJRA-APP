@@ -1,21 +1,24 @@
 # Pipeline de mídia BUCKTJRA
 
-O pipeline gera mídia local e reproduzível para que a vitrine funcione sem depender de imagens remotas durante o uso do aplicativo.
+O pipeline gera mídia local para a vitrine Flutter, sem depender de imagens remotas durante o uso do aplicativo.
 
-## Imagens
+## Fotografias de produtos
 
-- `output/bucktjra_hero_4k.webp`: banner 3840×2160.
-- `output/images/products/*.webp`: dez imagens quadradas em 1400×1400, uma para cada item do catálogo.
-- `output/images/products/sources.json`: URLs de origem e estado de cada download.
-
-As imagens são obtidas de URLs diretas de fontes públicas e convertidas para WebP. O script valida a abertura e decodificação antes de salvar. Se uma fonte estiver indisponível, cria uma arte local de contingência com identificação do produto; assim, nenhum asset fica ausente ou quebrado. Antes de publicar comercialmente, confira os direitos de uso e os termos de cada fonte de imagem.
+- São geradas **240 fotografias reais** obtidas do Wikimedia Commons.
+- Destino usado pelo Flutter: `android_app/assets/products/*.webp`.
+- Cada arquivo é convertido para WebP em **900×900**, com tamanho superior a 15 KB.
+- Manifesto de origem: `android_app/assets/product_photo_sources.json`, com 240 registros, URL HTTPS, título do Wikimedia Commons e caminho do asset.
+- O gerador `scripts/generate_assets.py` escreve diretamente no diretório de assets do app e valida as imagens antes de concluir.
+- O pipeline não usa imagens sintéticas como substituição silenciosa de fotografias reais.
 
 ## Áudio
 
-`output/sounds/cart_add_chime.wav` é um arpejo original de três notas, com duração de aproximadamente 0,85 s, frequência de amostragem de 44,1 kHz e cauda curta de reverberação. `cart_add.wav` é mantido como alias de compatibilidade. Os demais sons de interface também são sintetizados localmente.
+`media_pipeline/generate_sfx.py` sintetiza nove efeitos sonoros originais em WAV mono, PCM de 16 bits e 44,1 kHz. Por padrão, grava diretamente em `android_app/assets/sounds/`; o workflow passa esse destino explicitamente. Os nomes gerados são `tap.wav`, `menu.wav`, `cart_add.wav`, `cart_add_chime.wav`, `success.wav`, `alert.wav`, `checkout_success.wav`, `color_whoosh.wav` e `ui_tap.wav`.
 
-## Build
+## Verificação e build
 
-O GitHub Actions instala Pillow e NumPy, gera a mídia, copia os arquivos para `android_app/assets/`, valida os dez WebP e os WAV e só então executa o Flutter. Os binários gerados permanecem no runner e no artefato do build; não são adicionados ao Git.
+O GitHub Actions instala Pillow e NumPy, gera as 240 fotografias e os nove sons, e executa `python media_pipeline/verify_assets.py`. O verificador confirma quantidade, formato, dimensões, tamanho, manifesto e integridade dos WAVs. Em caso de falha, imprime o caminho exato e a causa antes de retornar código diferente de zero.
 
-A tela usa `Image.asset` e um `errorBuilder` de segurança. O catálogo e o carrinho não fazem requisições de imagem em tempo de execução.
+Não há dependência de `bucktjra_hero_4k.webp`: a tela inicial Flutter usa o asset `assets/images/logo_bucktjra.png`, e os produtos usam `assets/products/`. Os assets gerados são incluídos no APK pelo `pubspec.yaml`.
+
+Antes de publicar comercialmente, confira os direitos e os termos de uso das fotografias de terceiros.
